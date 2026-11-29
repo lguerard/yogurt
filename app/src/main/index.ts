@@ -27,7 +27,7 @@ import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isFake, modelsFolder, userDataDir } from './paths'
 import { logToFile } from './log'
-import { includesRecordingCredit, loadSettings, localeOf, keepsRecording, recordingReminderOn, spokenSetting, stopsWhenCallEnds, updateSettings, visibilityOf, summaryLanguageSetting } from './settings'
+import { detectsMeetings, includesRecordingCredit, loadSettings, localeOf, keepsRecording, recordingReminderOn, spokenSetting, stopsWhenCallEnds, updateSettings, visibilityOf, summaryLanguageSetting } from './settings'
 import { CALL_GONE_MS, micPids, useCallApps, watchEveryMs, windowedCallApps, type MicApp } from './detect'
 import { systemLocale } from './locale'
 import { language as uiLanguage, onLanguage, setLanguage, t } from '../shared/i18n'
@@ -45,9 +45,11 @@ import { loginItemOn, openedAtLogin, setLoginItem, syncLoginItem } from './login
 import { createMedia } from './media'
 import { createTray, linuxTrayHost } from './tray'
 import { trayWindowEnd } from './trayMenu'
-import { SetupController } from './setup'
-import { fakeMeasure, measureSpeed, speedClipPath, speedStore } from './asr/speedCheck'
-import { vadModelPath, whisperServerPath } from './asr/server'
+import { asrFor, SetupController } from './setup'
+import { fakeMeasure, fakeParakeetMeasure, fakeParakeetTry, measureParakeet, measureSpeed, speedClipPath, speedStore, stopTiming } from './asr/speedCheck'
+import { killStale, parakeetServerPath, vadModelPath, whisperServerPath } from './asr/server'
+import { asrKillSwitch, parakeetCovers } from './asr/parakeet'
+import { createRereads } from './asr/reread'
 import { openStore, type Store } from './store'
 import { calendars, eventIds, matchesEvent, setCalendarSelection, setCalendarOwnEmail, calendarStatus, createHelperRunner, helperPath, killAllHelpers, refreshCalendarStatus, requestCalendarAccess, runHelper, setCalendarLinkSource, systemCalendarStatus, setCalendarSupported, setHelper, upcoming, type CalEvent } from './calendar'
 import { createCalendarLinks } from './calendarLink'
@@ -56,14 +58,14 @@ import { createSignals } from './detectSignals'
 import { createMicWatch, spawnMicWatch } from './micWatch'
 import { Watcher } from './watch'
 import { createPrompts } from './prompts'
-import { activeMeeting, bindMeetingApp, getMeeting, initMeetings, onMeetingBound, onMeetingChange, onMeetingStart, onMeetingStop, onMeetingStopSaved, createFolderNote, refreshEventSnapshots, linkEvent, unlinkEvent, prepareMeeting, startPreparedMeeting, resumeMeeting, pauseMeetingClock, renameMeeting, retryStopSave, setAttendees, startMeeting, stopMeeting, stopSavePending, withStopState } from './meeting'
+import { activeMeeting, bindMeetingApp, changeAttendee, getMeeting, initMeetings, onMeetingBound, onMeetingChange, onMeetingStart, onMeetingStop, onMeetingStopSaved, createFolderNote, publishMeetingChange, refreshEventSnapshots, linkEvent, unlinkEvent, prepareMeeting, startPreparedMeeting, resumeMeeting, pauseMeetingClock, renameMeeting, retryStopSave, setAttendees, startMeeting, stopMeeting, stopSavePending, withStopState } from './meeting'
 import { deleteMeeting } from './deleteMeeting'
 import { emptyTrash, moveToTrash, purgeTrash } from './trash'
 import { isId, text, rewriteNote } from './ipcArgs'
 import { hookMics } from './mics'
 import { activeCapture, audioHelperPath, hookCapture, joinParts, onCaptureStart, onRecordingEvent, prepareAppend, recordingFinished, recordingPaused, recordingSettled, rejoinInterrupted, setMicMuted, setRecordingPaused, settleRecording, tell, type WarnCode } from './capture'
 import { createWidget } from './widget'
-import { liveSilentMs, hookTranscription, transcribeRecorded, onWhisperGpuOff, meetingLanguage, settleTranscription, speechLocaleFor, spokenChanged, transcriptionBacklogMs, stopTranscriptionServer, releaseIdleSpeech, transcriptFinished, transcriptOpen, transcriptPartials } from './asr'
+import { liveSilentMs, hookTranscription, transcribing, transcribeRecorded, onWhisperGpuOff, meetingLanguage, settleTranscription, speechLocaleFor, spokenChanged, transcriptionBacklogMs, stopTranscriptionServer, releaseIdleSpeech, transcriptFinished, transcriptOpen, transcriptPartials } from './asr'
 import { hookCallNames, type Watch } from './callNames'
 import { helperWatch, killAllWatches } from './callNames/watch'
 import { macFullName } from './user'
@@ -84,6 +86,7 @@ import { createIndexer } from './library/indexer'
 import { hookConversations } from './library/conversations'
 import { hookShare } from './share'
 import { hookBackup } from './backupIpc'
+import { hookAutoExport } from './autoExportIpc'
 import { hookFolders } from './foldersIpc'
 import { hookMcp } from './mcp'
 import { createQuietStart } from './quietStart'
@@ -156,6 +159,7 @@ function openExternally(url: string) {
 }
 
 let updateWidgetVisibility = () => {}
+let detectionChanged = (_on: boolean) => {}
 let recordingPillChanged = (_on: boolean) => {}
 let sendWidgetTranscript = (_channel: string, _value: unknown) => {}
 function createWindow() {
@@ -233,9 +237,30 @@ function createSetup(): SetupController {
     download: isFake() ? fakeDownloadDeps({ stepMs: Number(process.env.YOGURT_FAKE_STEP_MS ?? 5), notesMs: Number(process.env.YOGURT_FAKE_NOTES_MODEL_MS ?? 0), notesFailOnce: process.env.YOGURT_FAKE_NOTES_MODEL_FAIL_ONCE === '1' }) : realDeps,
     ...(isFake() ? { sha256Override: 'FAKE' } : {}),
     // Windows and Linux: speech models timed on this computer (asr/speedCheck.ts); a Mac never is
-    ...(platform === 'darwin' ? {} : { speed: { ...speedStore(speedFile()), measure: isFake() ? fakeMeasure() : (model: string, o?: { cpu?: boolean }) => measureSpeed(model, { binary: whisperServerPath(), vadModel: vadModelPath(), clip: speedClipPath() ?? '', cpu: o?.cpu }) } }),
+    ...(platform === 'darwin' ? {} : { speed: { ...speedStore(speedFile()), measure: isFake() ? fakeMeasure() : (model: string, o?: { cpu?: boolean }) => measureSpeed(model, { binary: whisperServerPath(), vadModel: vadModelPath(), clip: speedClipPath() ?? '', cpu: o?.cpu, pidFile: timingPid() }) } }),
+    // Parakeet for the languages it covers, tried on the bundled clip before it is used, the way meetings run it:
+    // Windows and Linux time it on the processor, like the whisper models; a Mac runs it once on its graphics (Metal)
+    parakeet: {
+      off: parakeetOff,
+      measure: isFake() ? (platform === 'darwin' ? fakeParakeetTry() : fakeParakeetMeasure()) : (model: string) => measureParakeet(model, { binary: parakeetServerPath(), clip: speedClipPath() ?? '', cpu: process.platform !== 'darwin', pidFile: timingPid() }),
+      wantsWhisper,
+      quiet: () => !transcribing(),
+    },
   })
 }
+/** why Parakeet is not used: the kill switch (YOGURT_ASR=whisper, or "asr": "whisper" in settings.json), or a build without parakeet-server */
+const parakeetOff = (): string | null => asrKillSwitch(process.env, loadSettings(join(userDataDir(), 'settings.json')))
+  ?? (isFake() || existsSync(parakeetServerPath()) ? null : 'parakeet-server is not in this build')
+/**
+ * The bigger whisper is wanted next to Parakeet: a meeting was in a language Parakeet doesn't cover, or Multi-language
+ * is picked on a computer whose own language is one (so its first such meeting is already read well).
+ */
+const wantsWhisper = (): boolean => {
+  const s = loadSettings(join(userDataDir(), 'settings.json'))
+  return s.asrWhisperWanted === true || (spokenSetting(s) === 'multi' && !parakeetCovers(localeOf(s, systemLocale())))
+}
+/** the speech program being timed keeps its pid here: one left running when Yogurt quit mid-timing is ended at the next start */
+const timingPid = () => join(userDataDir(), 'speech-timing.pid')
 /** what the speed check found (Windows and Linux) */
 const speedFile = () => join(userDataDir(), 'speech-speed.json')
 
@@ -346,6 +371,7 @@ let micPidsNow: (app: string) => number[] = () => []
  * readers also say when the call window is just minimised or on another desktop, so that is never taken for the call
  * ending (#83: on Windows a recording started from the agenda never ended by itself) */
 let callWindowOf: (meetingId: string) => { goneMs: number } | null = () => null
+let lookForCallOf: (app: string, back: () => void) => void = () => {}
 
 /** fake mode's hooks reach the store and the notes through these */
 let storeRef: Store | undefined
@@ -354,12 +380,16 @@ let indexerRef: { schedule(): Promise<unknown> } | undefined
 /** Notice calls, offer to take notes, stop when the call ends (or ask, with that setting off). Starts nothing without a click. */
 function startDetection() {
   if (isFake()) setHelper(fakeHelper)
-  // On a Mac one mic watch runs for Yogurt's whole life: a new helper per reading wore out coreaudiod and powerd (#143)
-  const micWatch = process.platform === 'darwin' && !isFake()
-    ? createMicWatch({ start: spawnMicWatch(helperPath), poll: () => runHelper(['mic-apps']), recording: () => !!activeMeeting() })
-    : undefined
+  // Start the native watcher on the first authorized read, including after a quiet launch or re-enabling detection.
+  let micWatch: ReturnType<typeof createMicWatch> | undefined
+  const makeSignals = () => createSignals({ helper: runHelper, events: readCalendar,
+    micApps: process.platform === 'darwin' && !isFake() ? () => {
+      micWatch ??= createMicWatch({ start: spawnMicWatch(helperPath), poll: () => runHelper(['mic-apps']), recording: () => !!activeMeeting() })
+      return micWatch.read()
+    } : undefined,
+  })
+  let signals = makeSignals()
   app.on('will-quit', () => micWatch?.stop())
-  const signals = createSignals({ helper: runHelper, micApps: micWatch?.read, events: readCalendar })
   refreshCalendarConsumers = () => signals.invalidateCalendar()
   let lastReading: { micApps: MicApp[]; runningApps?: string[] } | undefined
   // yogurt-system (Windows, Linux) reads no single process yet; the Mac helper does
@@ -367,7 +397,12 @@ function startDetection() {
   const now = isFake() ? fakeNow : Date.now
   let fakeSilence: number | undefined
   const watcher: Watcher = new Watcher({
-    read: async (at) => (lastReading = await signals.read(at)), now, active: activeMeeting, bindApp: bindMeetingApp,
+    read: async at => {
+      const current = signals
+      const reading = await current.read(at)
+      if (signals === current) lastReading = reading
+      return reading
+    }, now, active: activeMeeting, bindApp: bindMeetingApp,
     offer: (p) => prompts.offer(p), askStop: (m) => prompts.askStop(m), hide: () => prompts.hide(),
     // the call ended: the same stop as the widget's Stop button, then say so
     autoStop: (m) => { widget.callEnded(m.id); stopMeeting(m.id, 'call-ended'); prompts.stopped(m) },
@@ -378,6 +413,7 @@ function startDetection() {
     // fake mode: tests can shorten the grace
     graceMs: isFake() && process.env.YOGURT_FAKE_CALL_GONE_MS ? Number(process.env.YOGURT_FAKE_CALL_GONE_MS) : CALL_GONE_MS,
     callWindow: (id) => callWindowOf(id),
+    lookForCall: (m, back) => { if (m.app) lookForCallOf(m.app, back) },
   })
   onMeetingStop(() => { watcher.cleared() })
   const prompts = createPrompts({
@@ -391,6 +427,15 @@ function startDetection() {
     os: process.platform,
   })
   const preferences = loadSettings(join(userDataDir(), 'settings.json'))
+  detectionChanged = on => {
+    watcher.setDetectionEnabled(on)
+    if (on) return
+    micWatch?.stop()
+    micWatch = undefined
+    signals = makeSignals()
+    lastReading = undefined
+  }
+  detectionChanged(detectsMeetings(preferences))
   const visibility = visibilityOf(preferences, platform)
   let showRecordingPill = visibility.showRecordingPill
   const widget = createWidget({
@@ -606,6 +651,7 @@ app.whenReady().then(() => {
   }) : null
   if (calendarLinks) setCalendarLinkSource(calendarLinks, { alongside: !caps.calendarLink })
   const preferences = hookPreferences({
+    detectionChanged: on => detectionChanged(on),
     recordingPillChanged: on => recordingPillChanged(on),
     file: join(userDataDir(), 'settings.json'), permissions, kinds: supportedKinds(caps), os: platform,
     ...(calendarLinks && caps.calendarLink ? { calendarLinked: () => calendarLinks.status() === 'granted' } : {}),
@@ -626,7 +672,7 @@ app.whenReady().then(() => {
       return true
     },
     slowStartMs: isFake() ? Number(process.env.YOGURT_FAKE_BOOT_MS ?? 0) : 0,
-    onSpoken: () => spokenChanged(),
+    onSpoken: () => { spokenChanged(); if (wantsWhisper()) setup.wantWhisper() },
   })
   // Music and Spotify pause while a meeting records, and play again after
   const media = createMedia({ helper: runHelper })
@@ -635,6 +681,7 @@ app.whenReady().then(() => {
     onMeetingStart(() => void media.pause())
     onMeetingStop(() => void media.resume())
   }
+  if (!isFake()) killStale(timingPid())
   const setup = createSetup()
   setup.onState((st) => win?.webContents.send('setup:state', st))
   ipcMain.handle('setup:state', () => setup.state)
@@ -664,11 +711,28 @@ app.whenReady().then(() => {
     onStart: onMeetingStart, onStop: onMeetingStop, onCapture: onCaptureStart, onBind: onMeetingBound, micPids: (app) => micPidsNow(app),
   })
   if (process.platform === 'darwin' || process.platform === 'win32') callWindowOf = (id) => callNames.callWindow(id)
+  if (process.platform === 'darwin' || process.platform === 'win32') lookForCallOf = (app, back) => callNames.lookForCall(app, back)
   // Windows and Linux: whisper left the graphics card in a meeting, so the speed check (timed with it) runs again next start
   onWhisperGpuOff(() => speedStore(speedFile()).forget())
-  hookTranscription({ store, modelPath: () => setup.installed()?.asr, smallerModels: () => setup.installed()?.smallerAsr ?? [],
+  // the speech model for the spoken language: where base keeps up live but is poor outside English, Multi-language
+  // meetings are read with a better one from the recording after they end (#107)
+  let rereads: ReturnType<typeof createRereads> | undefined
+  const asrNow = () => { const i = setup.installed(); return i && asrFor(i, spokenSetting(loadSettings(settingsFile))) }
+  hookTranscription({ store, modelPath: () => asrNow()?.path, smallerModels: () => setup.installed()?.smallerAsr ?? [],
+    // Parakeet for the languages it covers, once it is downloaded and checked (whisper reads everything until then, and with the kill switch)
+    parakeet: () => { const i = setup.installed(); return i?.parakeet && i.lid && !parakeetOff() ? { model: i.parakeet, lid: i.lid } : undefined },
+    parakeetOff,
+    // parakeet-server failed in a meeting: whisper reads instead, and the bigger one is fetched where there is only the small one
+    wantWhisper: () => setup.wantWhisper(),
+    // read by the small whisper because the bigger one is still on its way: read again from the recording once it is in
+    weakWhisper: (id) => rereads?.note(id),
+    // a language Parakeet doesn't cover: remembered, and the bigger whisper is fetched where there is only the small one
+    uncovered: (language) => {
+      if (!loadSettings(settingsFile).asrWhisperWanted) { console.info('ASR', `a meeting is in ${language}, which Parakeet does not cover: the bigger whisper is kept for it`); updateSettings(settingsFile, { asrWhisperWanted: true }) }
+      setup.wantWhisper()
+    },
     // the speed check's findings: whisper on the processor (faster there than on built-in graphics), or after the meeting
-    cpuOnly: () => !!setup.installed()?.asrCpu, afterMeeting: () => !!setup.installed()?.asrAfterMeeting, send: (seg) => {
+    cpuOnly: () => !!asrNow()?.cpu, afterMeeting: () => !!asrNow()?.afterMeeting, send: (seg) => {
     const order = seg.track === 'them' && seg.speaker ? store.speakerOrder(seg.meetingId, seg.speaker) : []
     const colored = { ...seg, speakerColor: speakerColor(seg.track, seg.speaker, order) }
     win?.webContents.send('transcript:segment', colored); sendWidgetTranscript('transcript:segment', colored)
@@ -798,7 +862,11 @@ app.whenReady().then(() => {
     },
     transcribe: (id,tracks,options) => transcribeRecorded(id,tracks,undefined,options),
     draft:id=>win?.webContents.send('transcript:draft',id),
-    changed: (id,replaced) => {win?.webContents.send('meetings:changed');if(replaced){win?.webContents.send('transcript:replaced',id);void indexer.schedule()}},
+    changed: (id,replaced) => {
+      win?.webContents.send('meetings:changed');if(replaced){win?.webContents.send('transcript:replaced',id);void indexer.schedule()}
+      // read again with the bigger whisper: notes nobody edited were written from the small one's transcript, so they are written again
+      if(replaced&&rereads?.reread(id)&&store.notes(id).enhanced?.trim()&&!store.notes(id).edited)void notes.writeAgain(id)
+    },
     summarize: id => {void notes.writeAgain(id)},
   })
   const uploads = hookAudioUploads({
@@ -806,6 +874,21 @@ app.whenReady().then(() => {
     recording: () => !!activeMeeting() || !!resumingId || finishing,
     prepared: id => {void savedTranscriptions.start(id)}, changed: () => win?.webContents.send('meetings:changed'),
   })
+  // meetings the small whisper read while the bigger one downloaded (a language Parakeet doesn't cover on a new install)
+  rereads = createRereads({
+    load: () => loadSettings(settingsFile).asrReread ?? [], save: (ids) => { updateSettings(settingsFile, { asrReread: ids }) },
+    ready: () => { const i = setup.installed(); return !!i?.lid && i.asr !== i.lid },
+    meeting: (id) => {
+      const m = store.meeting(id)
+      if (!m || m.trashedAt != null) return null
+      return { busy: m.state === 'recording' || transcriptOpen(id) || savedTranscriptions.owns(id) || !!m.transcriptionPending, audio: (['me', 'them'] as const).some((t) => !!trackFile(meetingDir(id), t, audioKinds)) }
+    },
+    start: (id) => savedTranscriptions.start(id, true),
+  })
+  setup.onWhisper(() => void rereads?.run())
+  onMeetingStopSaved((m) => { void recordingFinished(m.id).then(() => transcriptFinished(m.id)).then(() => rereads?.run()).catch((e) => console.error('reading a meeting again failed', e)) })
+  let rereadAtStart = false
+  setup.onState((s) => { if (s.phase === 'ready' && !rereadAtStart) { rereadAtStart = true; void rereads?.run() } })
   setup.onState(() => {uploads.resume();savedTranscriptions.resume()})
   onMeetingStart(m => {store.clearTranscriptionState(m.id);savedTranscriptions.pause()})
   onMeetingStopSaved(() => {uploads.resume();savedTranscriptions.resume()})
@@ -955,6 +1038,9 @@ app.whenReady().then(() => {
     setRecordingPill: preferences.setRecordingPill, db: store.db, meetingsDir: join(userDataDir(), 'meetings'), window: () => win, recording: () => !!activeMeeting() || !!resumingId,
     changed: () => { win?.webContents.send('meetings:changed'); win?.webContents.send('conversations:list', conversations.list()); void indexer.refresh(); folderSuggestions.refresh() },
     beforeExport: () => { notes.retryDrafts(); return notes.pendingDraftId() } })
+  // a copy of each meeting in the person's own folder, kept up to date; the database itself stays here
+  hookAutoExport({ settingsFile, indexFile: join(userDataDir(), 'auto-export.json'), store, window: () => win,
+    credit: () => includesRecordingCredit(loadSettings(settingsFile)), busy: (id) => ['waiting', 'writing'].includes(notes.view(id).status) })
   // AI apps change things only through the functions behind the app's own buttons
   const noteSaved = (id: string, r: ReturnType<typeof notes.replace>) => { if (r === 'saved') win?.webContents.send('meetings:changed'); return r }
   void hookMcp({
@@ -1119,6 +1205,7 @@ app.whenReady().then(() => {
     })
   })
   app.on('will-quit', stopTranscriptionServer)
+  app.on('will-quit', stopTiming)
   const reminder = createRecordingReminder(() => recordingReminderOn(loadSettings(settingsFile)))
   onMeetingStart(reminder.started)
   onMeetingStop(reminder.stopped)
@@ -1132,18 +1219,23 @@ app.whenReady().then(() => {
   // the person's own title for a note
   ipcMain.handle('meetings:rename', (_e, id: unknown, title: unknown) => { if (isId(id) && typeof title === 'string') renameMeeting(id, title) })
   // who was there, by hand, or from a calendar event picked for the note: unedited notes are written again with them
-  ipcMain.handle('meetings:rename-attendee', (_e, id: unknown, index: unknown, name: unknown, expected: unknown) => {
+  ipcMain.handle('meetings:rename-attendee', (_e, id: unknown, index: unknown, name: unknown, expected: unknown, email: unknown) => {
+    if (email !== undefined && email !== null && typeof email !== 'string') return false
     if (!isId(id) || typeof index !== 'number' || typeof name !== 'string') return false
     const before = store.meeting(id)
     const person = before?.attendees[index]
     if (!person || !expected || typeof expected !== 'object') return false
     const previous = expected as { name?: unknown; email?: unknown }
     if (person.email ? previous.email !== person.email : previous.email != null || previous.name !== person.name) return false
-    if (!store.renameAttendee(id, index, name)) return false
-    notes.renamed(id, before.attendees, store.meeting(id)!.attendees)
-    win?.webContents.send('meetings:changed')
+    if (!store.renameAttendee(id, index, name, email)) return false
+    notes.renamed(id, before.attendees, publishMeetingChange(id).attendees)
     win?.webContents.send('calendar:changed')
     void indexer.refresh()
+    return true
+  })
+  ipcMain.handle('meetings:change-attendee', (_e, id: unknown, action: unknown, person: unknown, index: unknown) => {
+    if (!isId(id) || !changeAttendee(id, action, person, index)) return false
+    notes.applyPeople(id)
     return true
   })
   const setPeople = (id: unknown, people: unknown): boolean => {
