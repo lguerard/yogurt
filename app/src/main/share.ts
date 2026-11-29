@@ -80,7 +80,7 @@ export function hookShare(d: { store: Pick<Store, 'meeting' | 'notes' | 'segment
           links.push({ ms: s.ms, href: slideHref(folder, name) })
         }
       }
-      await writeFile(file, toMarkdownFile(m, notesOf(d.store, m.id, side).md, d.store.segments(m.id), d.includeRecordingCredit(), links), 'utf8')
+      await writeFile(file, toMarkdownFile(m, notesOf(d.store, m.id, side).md, d.store.segments(m.id), d.includeRecordingCredit(), '', links), 'utf8')
       if (slides.length) {
         // an earlier export's slides under the same name are replaced, never mixed with these; nothing else there is touched
         const dest = join(dirname(path), folder)
