@@ -111,7 +111,8 @@ export type YogurtApi = {
     /** every meeting in the Trash deleted for good; failed: ones that couldn't go now */
     emptyTrash(): Promise<{ deleted: number; failed: number }>
     /** who was there, set by hand; unedited notes are written again with them */
-    renameAttendee(id: string, index: number, name: string, expected: Person): Promise<boolean>
+    renameAttendee(id: string, index: number, name: string, expected: Person, email?: string | null): Promise<boolean>
+    changeAttendee(id: string, action: 'add' | 'remove', person: Person, index?: number): Promise<boolean>
     setAttendees(id: string, people: Person[]): Promise<void>
     /** link: copies this calendar event's title and people; null: unlinks without changing either or rewriting notes */
     linkEvent(id: string, eventId: string | null, day?: number): Promise<void>
@@ -191,6 +192,18 @@ export type YogurtApi = {
     /** hides this version in the title bar until the app restarts; installation is unchanged */
     later(): Promise<void>
     onStatus(fn: (s: UpdateStatus) => void): () => void
+  }
+  /** Settings → Backup: a copy of each meeting in a folder */
+  autoExport: {
+    get(): Promise<AutoExportState>
+    /** on without a folder asks for one; cancelled stays off */
+    set(on: boolean): Promise<AutoExportState>
+    choose(): Promise<AutoExportState>
+    open(): Promise<void>
+    /** answers "Also save your earlier meetings?": true saves them now */
+    earlier(save: boolean): Promise<{ saved: number; failed: boolean }>
+    onState(fn: (s: AutoExportState) => void): () => void
+    onProgress(fn: (p: { done: number; total: number }) => void): () => void
   }
   backup: {
     /** import waits while a meeting records */
@@ -295,7 +308,8 @@ export type YogurtApi = {
   }
   settings: {
     /** myName: what the person is called in meetings (their Mac's full name, macName, when they never changed it) */
-    get(): Promise<{ theme: Theme; openAtLogin: boolean; showInMenuBar: boolean; showNextMeeting: boolean; showRecordingPill: boolean; appVisibility: AppVisibility; /** the language picked; '' follows the Mac */ language: string; /** the language in use */ locale: string; /** the Mac's language, among Yogurt's */ systemLocale: string; myName: string; macName: string; /** a recording stops by itself when its call ends (off: ask first) */ stopWhenCallEnds: boolean; recordingReminder: boolean; includeRecordingCredit: boolean; keepRecordings: boolean; /** personal jargon, spelled as typed */ jargon: string[]; /** the language people speak in meetings */ spoken: import('./spoken').Spoken; /** default summary language; '' follows the meeting */ summaryLanguage: string }>
+    setDetectMeetingsAutomatically(on: boolean): Promise<void>
+    get(): Promise<{ detectMeetingsAutomatically: boolean; theme: Theme; openAtLogin: boolean; showInMenuBar: boolean; showNextMeeting: boolean; showRecordingPill: boolean; appVisibility: AppVisibility; /** the language picked; '' follows the Mac */ language: string; /** the language in use */ locale: string; /** the Mac's language, among Yogurt's */ systemLocale: string; myName: string; macName: string; /** a recording stops by itself when its call ends (off: ask first) */ stopWhenCallEnds: boolean; recordingReminder: boolean; includeRecordingCredit: boolean; keepRecordings: boolean; /** personal jargon, spelled as typed */ jargon: string[]; /** the language people speak in meetings */ spoken: import('./spoken').Spoken; /** default summary language; '' follows the meeting */ summaryLanguage: string }>
     /** blank goes back to the Mac's full name */
     setName(name: string): Promise<void>
     setTheme(v: Theme): Promise<void>
@@ -406,6 +420,8 @@ export type SearchResult = {
  * Where a meeting's enhanced notes are: idle (none yet, the meeting may still be on), waiting (for the transcript or
  * the model), writing (draft streaming in), done (enhanced saved), failed, or empty (nothing was said or typed)
  */
+/** failed: the folder couldn't be written last time (tried again on the next change) */
+export type AutoExportState = { on: boolean; folder: string | null; failed: boolean; offerEarlier: boolean }
 export type NoteStatus = 'idle' | 'waiting' | 'writing' | 'done' | 'failed' | 'empty' | 'stopped'
 export type NoteSide = 'mine' | 'enhanced'
 export type NoteSaveResult = { revision: number; status: 'saved' | 'failed'; retained?: boolean; reason?: 'too-long' }
