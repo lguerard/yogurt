@@ -79,10 +79,10 @@ const segments = [seg('me', 0, 'Welcome.'), seg('them', 20_000, 'First slide.'),
 describe('Markdown with slides', () => {
   it('is the transcript unchanged without slides', () => {
     expect(transcriptMarkdown(segments)).toBe(docToMd(transcriptDoc(segments, { gap: true })))
-    expect(toMarkdownFile(meeting, 'notes', segments, false, [])).toBe(toMarkdownFile(meeting, 'notes', segments, false))
+    expect(toMarkdownFile(meeting, 'notes', segments, false, '', [])).toBe(toMarkdownFile(meeting, 'notes', segments, false))
   })
   it('puts the summary first, then the transcript with each slide where it was shown', () => {
-    const file = toMarkdownFile(meeting, '## Summary\n- shipped', segments, false, [
+    const file = toMarkdownFile(meeting, '## Summary\n- shipped', segments, false, '', [
       { ms: 15_000, href: 'a/slide-001.jpg' }, { ms: 61_000, href: 'a/slide-003.jpg' }, { ms: 20_000, href: 'a/slide-002.jpg' },
     ])
     const at = ['## Summary', '## Transcript', '**You** (0:00)', '![Slide 1](a/slide-001.jpg)', '![Slide 2](a/slide-002.jpg)', '**Them** (0:20)', '**You** (1:00)', '![Slide 3](a/slide-003.jpg)'].map((s) => file.indexOf(s))
@@ -91,7 +91,7 @@ describe('Markdown with slides', () => {
     expect(file.trimEnd().endsWith('![Slide 3](a/slide-003.jpg)')).toBe(true)
   })
   it('keeps a transcript section for slides even when nothing was heard', () => {
-    expect(toMarkdownFile(meeting, 'x', [], false, [{ ms: 0, href: 's.jpg' }])).toContain('## Transcript\n\n![Slide 1](s.jpg)')
+    expect(toMarkdownFile(meeting, 'x', [], false, '', [{ ms: 0, href: 's.jpg' }])).toContain('## Transcript\n\n![Slide 1](s.jpg)')
   })
   it('escapes spaces and brackets in links', () => {
     expect(slideHref('Review (draft) 2026-10-29_slides', 'slide-001.jpg')).toBe('Review%20%28draft%29%202026-10-29_slides/slide-001.jpg')

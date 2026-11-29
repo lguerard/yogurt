@@ -264,7 +264,7 @@ export function createMcp(d: McpDeps): Mcp {
       const n = d.store.notes(m.id)
       const side = oneOf(a, 'side', ['summary', 'my_notes'] as const) ?? 'summary'
       const slides = (d.slides?.(m.id) ?? []).map((x) => ({ ms: x.ms, href: pathToFileURL(x.path).href }))
-      return toMarkdownFile(m, side === 'summary' && n.enhanced != null ? n.enhanced : n.mine, d.store.segments(m.id), true, slides)
+      return toMarkdownFile(m, side === 'summary' && n.enhanced != null ? n.enhanced : n.mine, d.store.segments(m.id), true, '', slides)
     },
     async get_audio(a) {
       const m = meetingOf(a.id)
