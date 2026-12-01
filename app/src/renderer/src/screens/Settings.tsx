@@ -1,6 +1,8 @@
+import { ModelsSettings } from '../components/ModelsSettings'
 import type { SettingsSection } from '../../../shared/routes'
 import { TRASH_DAYS } from '../../../shared/trash'
 import { sectionFor, sections } from '../settingsSections'
+import { ImportSettings } from '../components/GranolaImport'
 import { AboutYogurt } from '../components/AboutYogurt'
 import { retryToast, toasts } from '../components/TrashToast'
 import { LoadingContent } from '../components/LoadingContent'
@@ -161,6 +163,10 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts }: {
     </>
   }
   const detectionOff = prefs?.detectMeetingsAutomatically === false
+  const transcriptionTiming = prefs?.transcriptionTiming ?? 'live'
+  const summaryTiming = prefs?.summaryTiming ?? 'after-call'
+  const transcriptionDescription = transcriptionTiming === 'live' ? t('Yogurt transcribes while you record.') : transcriptionTiming === 'after-call' ? t('Yogurt transcribes after you stop recording.') : t('You can transcribe each call when you are ready.')
+  const summaryDescription = summaryTiming === 'after-call' ? t('Yogurt writes a summary when the transcript is ready.') : t('You can generate each summary when you are ready.')
   const detectionOffText = t('Automatic meeting detection is off.')
   const heading = useRef<HTMLHeadingElement>(null)
   const previousPage = useRef(focus)
@@ -256,6 +262,49 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts }: {
             </div>
             <div className="settings-row">
               <div className="settings-row-copy">
+                <label htmlFor="settings-transcription-timing" className="settings-label" data-settings-keywords={t('Battery, live transcript')}>{t('Transcribe')}</label>
+                <p id="transcription-timing-description" className="settings-description">{transcriptionDescription}</p>
+              </div>
+              <span className="settings-select-wrap">
+                <select id="settings-transcription-timing" data-testid="settings-transcription-timing" aria-describedby="transcription-timing-description" className="settings-select" value={transcriptionTiming} disabled={!prefs || general.busy('transcription-timing-retry')} onChange={e => {
+                  const value = e.target.value as typeof transcriptionTiming
+                  void general.save(async () => { await window.yogurt.settings.setTranscriptionTiming(value); setPrefs(p => p && { ...p, transcriptionTiming: value, liveTranscript: value === 'live' }) }, 'transcription-timing-retry')
+                }}>
+                  <option value="live">{t('During the call')}</option>
+                  <option value="after-call">{t('After the call')}</option>
+                  <option value="manual">{t('Manually')}</option>
+                </select>
+                <ChevronDown size={14} aria-hidden="true" />
+              </span>
+            </div>
+            <div className="settings-row">
+              <div className="settings-row-copy">
+                <label htmlFor="settings-summary-timing" className="settings-label">{t('Summary')}</label>
+                <p id="summary-timing-description" className="settings-description">{summaryDescription}</p>
+              </div>
+              <span className="settings-select-wrap">
+                <select id="settings-summary-timing" data-testid="settings-summary-timing" aria-describedby="summary-timing-description" className="settings-select" value={summaryTiming} disabled={!prefs || general.busy('summary-timing-retry')} onChange={e => {
+                  const value = e.target.value as typeof summaryTiming
+                  void general.save(async () => { await window.yogurt.settings.setSummaryTiming(value); setPrefs(p => p && { ...p, summaryTiming: value }) }, 'summary-timing-retry')
+                }}>
+                  <option value="after-call">{t('After the call')}</option>
+                  <option value="manual">{t('Manually')}</option>
+                </select>
+                <ChevronDown size={14} aria-hidden="true" />
+              </span>
+            </div>
+            <div className="settings-row">
+              <div className="settings-row-copy">
+                <p className="settings-label" data-settings-keywords={detectionOffText}>{t('Stop recording when the call ends')}</p>
+                <p id="auto-stop-description" className="settings-description">{detectionOff ? t('Turn on Detect meetings automatically in Notifications to use this.') : t('Automatically end the recording a few seconds after you hang up.')}</p>
+              </div>
+              <SettingsToggle data-testid="autostop-toggle" aria-describedby="auto-stop-description" disabled={!prefs || detectionOff} role="switch" aria-checked={!!prefs?.stopWhenCallEnds} aria-label={t('Stop recording when the call ends')} onClick={autoStop}
+                className="settings-toggle">
+                <span className="settings-toggle-knob" />
+              </SettingsToggle>
+            </div>
+            <div className="settings-row">
+              <div className="settings-row-copy">
                 <label htmlFor="settings-name" className="settings-label">{t('Your name')}</label>
                 <p className="settings-description">{t('Yogurt uses your name to identify you in calls.')}</p>
               </div>
@@ -307,16 +356,6 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts }: {
             </div>
             <div className="settings-row">
               <div className="settings-row-copy">
-                <p className="settings-label">{t('Stop recording when the call ends')}</p>
-                <p id="auto-stop-description" className="settings-description">{detectionOff ? detectionOffText : t('Automatically end the recording a few seconds after you hang up.')}</p>
-              </div>
-              <SettingsToggle data-testid="autostop-toggle" aria-describedby="auto-stop-description" disabled={!prefs || detectionOff} role="switch" aria-checked={!!prefs?.stopWhenCallEnds} aria-label={t('Stop recording when the call ends')} onClick={autoStop}
-                className="settings-toggle">
-                <span className="settings-toggle-knob" />
-              </SettingsToggle>
-            </div>
-            <div className="settings-row">
-              <div className="settings-row-copy">
                 <p className="settings-label">{t('Remind me to tell others I’m recording')}</p>
                 <p className="settings-description">{t('Show a brief reminder when recording starts.')}</p>
               </div>
@@ -340,7 +379,8 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts }: {
               setPrefs(p => p && { ...p, keepRecordings: on })
             }} />
           </LoadingContent></div>
-          {/* ImportSettings belongs here when the Granola importer lands (/settings/import). */}
+          <ModelsSettings />
+          <ImportSettings reveal={focus === 'import' && storageReady && !!perms} />
           <Backup onImported={() => { void window.yogurt.settings.get().then(setPrefs) }} />
           <p className="settings-privacy">{t("Meetings you remove stay in the Trash for {count} days, then they're deleted for good.", { count: TRASH_DAYS })}</p>
           <p className="settings-privacy"><Lock size={12} aria-hidden="true" />{t('Yogurt stores your meetings, notes and audio on this computer.')}</p>

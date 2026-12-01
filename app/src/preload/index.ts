@@ -13,6 +13,10 @@ const api: YogurtApi = {
   capabilities: capabilities(platformOf(process.platform, process.env)),
   fake: process.env.YOGURT_FAKE === '1',
   phone: phoneCompanionOn(process.env),
+  models: {
+    list: () => ipcRenderer.invoke('models:list'),
+    remove: id => ipcRenderer.invoke('models:remove', id),
+  },
   setup: {
     state: () => ipcRenderer.invoke('setup:state'),
     onState: (cb) => {
@@ -236,6 +240,7 @@ const api: YogurtApi = {
     onClients: (fn) => { const f = (_e: unknown, c: string[]) => fn(c); ipcRenderer.on('mcp:clients', f); return () => { ipcRenderer.off('mcp:clients', f) } },
   },
   companion: {
+    openNetworkSettings: () => ipcRenderer.invoke('companion:open-network-settings'),
     status: () => ipcRenderer.invoke('companion:status'),
     startPairing: () => ipcRenderer.invoke('companion:start-pairing'),
     cancelPairing: () => ipcRenderer.invoke('companion:cancel-pairing'),
@@ -259,6 +264,21 @@ const api: YogurtApi = {
     onState: (fn) => { const f = (_e: unknown, s: AutoExportState) => fn(s); ipcRenderer.on('auto-export:state', f); return () => { ipcRenderer.off('auto-export:state', f) } },
     onProgress: (fn) => { const f = (_e: unknown, p: { done: number; total: number }) => fn(p); ipcRenderer.on('auto-export:progress', f); return () => { ipcRenderer.off('auto-export:progress', f) } },
   },
+  granola: {
+    connect: importAfterSignIn => ipcRenderer.invoke('granola:connect', importAfterSignIn),
+    disconnect: () => ipcRenderer.invoke('granola:disconnect'),
+    importConnected: () => ipcRenderer.invoke('granola:import-connected'),
+    cancelConnect: () => ipcRenderer.invoke('granola:cancel-connect'),
+    cancel: () => ipcRenderer.invoke('granola:cancel'),
+    offer: () => ipcRenderer.invoke('granola:offer'),
+    dismiss: () => ipcRenderer.invoke('granola:dismiss'),
+    status: () => ipcRenderer.invoke('granola:status'),
+    list: key => ipcRenderer.invoke('granola:list', key),
+    remove: () => ipcRenderer.invoke('granola:remove'),
+    importApi: () => ipcRenderer.invoke('granola:api'),
+    importCsv: text => ipcRenderer.invoke('granola:csv', text),
+    onChange: cb => { ipcRenderer.on('granola:changed', cb); return () => { ipcRenderer.off('granola:changed', cb) } },
+  },
   backup: {
     status: () => ipcRenderer.invoke('backup:status'),
     export: () => ipcRenderer.invoke('backup:export'),
@@ -277,6 +297,9 @@ const api: YogurtApi = {
     setDetectMeetingsAutomatically: on => ipcRenderer.invoke('settings:detect-meetings', on),
     setStopWhenCallEnds: (on) => ipcRenderer.invoke('settings:auto-stop', on),
     setIncludeRecordingCredit: (on) => ipcRenderer.invoke('settings:recording-credit', on),
+    setLiveTranscript: on => ipcRenderer.invoke('settings:live-transcript', on),
+    setTranscriptionTiming: value => ipcRenderer.invoke('settings:transcription-timing', value),
+    setSummaryTiming: value => ipcRenderer.invoke('settings:summary-timing', value),
     setRecordingReminder: (on) => ipcRenderer.invoke('settings:recording-reminder', on),
     setKeepRecordings: (on) => ipcRenderer.invoke('settings:keep-recordings', on),
     setJargon: (terms) => ipcRenderer.invoke('settings:jargon', terms),

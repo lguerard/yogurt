@@ -1,3 +1,6 @@
+import type { ModelInventory, RemoveModelResult } from './models'
+export type TranscriptionTiming = 'live' | 'after-call' | 'manual'
+export type SummaryTiming = 'after-call' | 'manual'
 import type { CompanionStatus } from './companion'
 import type { MeterPacket } from './speechWave'
 import type { AudioUploadFile, AudioUploadStatus } from './audioUpload'
@@ -16,7 +19,7 @@ export type { Access, PermissionKind, PermissionStatus }
 /** one first-run question: a permission, or open at login last */
 export type OnboardingStep = { kind: PermissionKind; status: Access }
 /** the first run: the intro screens (once), then one step per permission still open */
-export type OnboardingPlan = { intro: boolean; steps: OnboardingStep[] }
+export type OnboardingPlan = { granola?: boolean; intro: boolean; steps: OnboardingStep[] }
 /** a permission still off after the first run, for home's Finish setup */
 export type MissingPermission = { kind: PermissionKind; status: Access; essential: boolean }
 export type DeleteRecordingResult = 'deleted' | 'missing' | 'recording' | 'not-transcribed' | 'kept' | 'failed'
@@ -38,8 +41,12 @@ export type YogurtApi = {
   capabilities: Capabilities
   /** test mode: stand-ins for models, audio and calendars */
   fake: boolean
-  /** the iPhone companion is turned on (shared/companion.ts PHONE_COMPANION, or YOGURT_PHONE=1); Settings → Phone shows only then */
+  /** whether to show iPhone pairing in Settings */
   phone: boolean
+  models: {
+    list(): Promise<ModelInventory>
+    remove(id: string): Promise<RemoveModelResult>
+  }
   setup: {
     state(): Promise<SetupState>
     /** called with each change; returns the way to stop listening */
@@ -173,8 +180,9 @@ export type YogurtApi = {
     setChanges(on: boolean): Promise<McpStatus>
     onClients(fn: (clients: string[]) => void): () => void
   }
-  /** Settings → Phone: pairing the iPhone app with this computer over the local network; null when it isn't running */
+  /** Settings → iPhone: pairing the iPhone app with this computer over the local network; null when it isn't running */
   companion: {
+    openNetworkSettings(): Promise<void>
     status(): Promise<CompanionStatus | null>
     /** ok: false when it couldn't (the status says why when it knows: keychain, listen) */
     startPairing(): Promise<{ ok: boolean; status: CompanionStatus | null }>
@@ -204,6 +212,21 @@ export type YogurtApi = {
     earlier(save: boolean): Promise<{ saved: number; failed: boolean }>
     onState(fn: (s: AutoExportState) => void): () => void
     onProgress(fn: (p: { done: number; total: number }) => void): () => void
+  }
+  granola: {
+    connect(importAfterSignIn?: boolean): Promise<void>
+    disconnect(): Promise<void>
+    importConnected(): Promise<void>
+    cancelConnect(): Promise<void>
+    cancel(): Promise<void>
+    offer(): Promise<boolean>
+    dismiss(): Promise<void>
+    status(): Promise<import('./granola').GranolaStatus>
+    list(key?: string): Promise<void>
+    remove(): Promise<void>
+    importApi(): Promise<void>
+    importCsv(text: string): Promise<void>
+    onChange(cb: () => void): () => void
   }
   backup: {
     /** import waits while a meeting records */
@@ -259,7 +282,7 @@ export type YogurtApi = {
     targets(query: string): Promise<ContextTarget[]>
     get(id: string): Promise<ConversationView | null>
     /** id null starts a new conversation; resolves to its id once the question is saved (null for an invalid request), or the active recording wait. The answer streams in through onChange */
-    ask(id: string | null, question: string): Promise<string | null | { waitsForMeeting: true }>
+    ask(id: string | null, question: string): Promise<string | null | { waitsForMeeting: true } | { waitsForTranscript: true }>
     /** a conversation about one meeting opened: its meeting is read into the model ahead of a question */
     warm(id: string): void
     stop(id: string): void
@@ -309,7 +332,7 @@ export type YogurtApi = {
   settings: {
     /** myName: what the person is called in meetings (their Mac's full name, macName, when they never changed it) */
     setDetectMeetingsAutomatically(on: boolean): Promise<void>
-    get(): Promise<{ detectMeetingsAutomatically: boolean; theme: Theme; openAtLogin: boolean; showInMenuBar: boolean; showNextMeeting: boolean; showRecordingPill: boolean; appVisibility: AppVisibility; /** the language picked; '' follows the Mac */ language: string; /** the language in use */ locale: string; /** the Mac's language, among Yogurt's */ systemLocale: string; myName: string; macName: string; /** a recording stops by itself when its call ends (off: ask first) */ stopWhenCallEnds: boolean; recordingReminder: boolean; includeRecordingCredit: boolean; keepRecordings: boolean; /** personal jargon, spelled as typed */ jargon: string[]; /** the language people speak in meetings */ spoken: import('./spoken').Spoken; /** default summary language; '' follows the meeting */ summaryLanguage: string }>
+    get(): Promise<{ detectMeetingsAutomatically: boolean; theme: Theme; openAtLogin: boolean; showInMenuBar: boolean; showNextMeeting: boolean; showRecordingPill: boolean; appVisibility: AppVisibility; /** the language picked; '' follows the Mac */ language: string; /** the language in use */ locale: string; /** the Mac's language, among Yogurt's */ systemLocale: string; myName: string; macName: string; /** a recording stops by itself when its call ends (off: ask first) */ stopWhenCallEnds: boolean; recordingReminder: boolean; liveTranscript: boolean; transcriptionTiming: TranscriptionTiming; summaryTiming: SummaryTiming; includeRecordingCredit: boolean; keepRecordings: boolean; /** personal jargon, spelled as typed */ jargon: string[]; /** the language people speak in meetings */ spoken: import('./spoken').Spoken; /** default summary language; '' follows the meeting */ summaryLanguage: string }>
     /** blank goes back to the Mac's full name */
     setName(name: string): Promise<void>
     setTheme(v: Theme): Promise<void>
@@ -319,6 +342,9 @@ export type YogurtApi = {
     setShowRecordingPill(on: boolean): Promise<void>
     setAppVisibility(choice: AppVisibility): Promise<void>
     setStopWhenCallEnds(on: boolean): Promise<void>
+    setLiveTranscript(on: boolean): Promise<void>
+    setTranscriptionTiming(value: TranscriptionTiming): Promise<void>
+    setSummaryTiming(value: SummaryTiming): Promise<void>
     setRecordingReminder(on: boolean): Promise<void>
     setIncludeRecordingCredit(on: boolean): Promise<void>
     setKeepRecordings(on: boolean): Promise<void>
@@ -465,6 +491,7 @@ export const micIsOff = (state?: MicState) => state === 'off' || state === 'stil
 export const micPendingAction = (state?: MicState) => state === 'restoring-off' ? 'muting' : state === 'muting' || state === 'unmuting' ? state : undefined
 
 export type WidgetView = {
+  transcriptionManual?: boolean; transcriptionDeferred?: boolean
   micState?: MicState
   kind: 'recording' | 'captured'
   paused?: true
@@ -502,6 +529,7 @@ export type LibrarySource = {
 export type AskStep = { kind: 'loading' | 'searching' | 'reading'; title?: string; meetings?: number }
 export type ConversationTurn = { id: number; question: string; answer: string; scope?: ContextTarget[]; status: ChatTurn['status']; sources: LibrarySource[]; step?: AskStep }
 export type ConversationView = {
+  waitsForTranscript?: boolean
   id: string; title: string; chips: ContextTarget[]; draft: string; draftChips: ContextTarget[]; firstChips: ContextTarget[] | null; turns: ConversationTurn[]
   /** a Mac with little memory is recording: answers wait for the meeting to end */
   waitsForMeeting: boolean
