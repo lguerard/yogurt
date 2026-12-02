@@ -377,6 +377,52 @@ describe('hookCallNames', () => {
     expect(s.logs.some((l) => /talking 1 of 3/.test(l))).toBe(true)
   })
 
+  // Laurent's Linux Zoom Workplace 7.2.1: "Active Speaker" on every tile, so only the Transcript panel says who spoke
+  it("names lines from Zoom's Transcript panel on Linux, live and after the meeting, and tells my own Zoom name from my lines", async () => {
+    const s = setup({ myNames: ['Laurent Guerard'] })
+    const tiles = ['Laurent Laptop', 'Dana Smith', 'Ann Lee', 'Bo Park'].map((n): AxNode => ({ r: 'push button', t: `video item ${n} Active Speaker` }))
+    const clock = (t: number) => { const d = new Date(t); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}` }
+    /** what Zoom has written by wall time `t`: [shown from, name, words] */
+    const written: Array<[number, string, string]> = [
+      [1_014_000, 'Dana Smith', 'then they do the deconvolution at least for one fish'],
+      [1_030_000, 'Ann Lee', 'we should ship it on Friday then'],
+      [1_037_000, 'Laurent Laptop', 'can everyone see my screen now'],
+      [1_044_000, 'Laurent Laptop', 'this is the plan for the next quarter'],
+      [1_052_000, 'Laurent Laptop', 'let me know if anything is missing'],
+      [1_056_000, 'Dana Smith', 'Yeah.'], [1_056_500, 'Ann Lee', 'Yeah.'],
+    ]
+    const linux = (t: number): WatchLine => ({ t, app: 'zoom', windows: [{ title: 'Meeting', tree: { r: 'frame', t: 'Meeting', k: [{ r: 'panel', k: [...tiles,
+      { r: 'panel', k: [{ r: 'label', t: 'Transcript' }, { r: 'list', t: 'Transcript list', k: [
+        ...written.filter(([at]) => at <= t).map(([at, name, words]): AxNode => ({ r: 'filler', k: [{ r: 'filler', t: `${name} ${clock(at)}  said`, d: words, k: [{ r: 'label', t: name }, { r: 'label', t: words }] }] })),
+        // Ann's line still being spoken
+        ...(t >= 1_026_000 && t < 1_030_000 ? [{ r: 'filler', t: `Ann Lee ${clock(1_026_000)}  said`, d: 'we should ship it…' } as AxNode] : []),
+      ] }] },
+    ] }] } }] })
+    s.start(); s.audio(0, 1_000_100)
+    s.store.addSegments([
+      { meetingId: s.m.id, track: 'them', startMs: 10_000, endMs: 13_000, text: 'Then they do the deconvolution, at least for one fish.', speaker: null },
+      { meetingId: s.m.id, track: 'them', startMs: 25_000, endMs: 28_000, text: 'We should ship it on Friday, then.', speaker: null },
+      { meetingId: s.m.id, track: 'me', startMs: 34_000, endMs: 36_000, text: 'Can everyone see my screen now?', speaker: 'me' },
+      { meetingId: s.m.id, track: 'me', startMs: 41_000, endMs: 43_000, text: 'This is the plan for the next quarter.', speaker: 'me' },
+      { meetingId: s.m.id, track: 'me', startMs: 49_000, endMs: 51_000, text: 'Let me know if anything is missing.', speaker: 'me' },
+      { meetingId: s.m.id, track: 'them', startMs: 54_000, endMs: 54_500, text: 'Yeah.', speaker: null },
+    ])
+    for (let t = 1_000_000; t < 1_016_000; t += 500) { s.at(t); s.emit(linux(t)) }
+    // live: the line just heard, with its words, once Zoom has written it
+    expect(s.hook.nameFor(s.m.id, 10_000, 13_000, 'Then they do the deconvolution, at least for one fish.')).toBe('Dana Smith')
+    expect(s.hook.nameFor(s.m.id, 25_000, 28_000, 'We should ship it on Friday, then.')).toBeNull()
+    expect(s.hook.nameFor(s.m.id, 10_000, 13_000)).toBeNull()
+    for (let t = 1_016_000; t < 1_060_000; t += 500) { s.at(t); s.emit(linux(t)) }
+    s.stop(); s.transcribed(); await s.hook.finished(s.m.id)
+    expect(s.store.segments(s.m.id).map((x) => x.speaker)).toEqual(['Dana Smith', 'Ann Lee', 'me', 'me', 'me', null])
+    // my own Zoom name is never one of the people at the meeting
+    expect(s.store.meeting(s.m.id)!.attendees.map((a) => a.name)).toEqual(['Dana Smith', 'Ann Lee', 'Bo Park'])
+    expect(s.logs).toContain('call names: 7 Zoom transcript entries, 2 lines named from them, my own Zoom name told from my lines')
+    // what was said, and who said it, never reach main.log
+    const logged = s.logs.join('\n')
+    for (const word of ['Dana', 'Laurent', 'deconvolution', 'Friday', 'quarter']) expect(logged).not.toContain(word)
+  })
+
   it('without Accessibility, or with nothing read, every line stays Them and nothing changes', async () => {
     const s = setup()
     s.start()
