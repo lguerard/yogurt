@@ -11,8 +11,12 @@ import { speakerName } from '../speakerName'
 export type AxNode = { r: string; s?: string; d?: string; t?: string; v?: string; i?: string; c?: string[]; w?: number; h?: number; k?: AxNode[] }
 export type AxWindow = { title?: string; id?: string; tree: AxNode; minimized?: boolean }
 export type CallKind = 'zoom' | 'teams' | 'meet' | 'webex'
-/** byMute: `speaking` is only the one other person not muted (Teams meetings mark nobody), not a mark of the app */
-export type CallReading = { speaking: string[]; participants: string[]; me: string | null; byMute?: boolean }
+/** an entry of Zoom's own Transcript panel: who said it, the words so far, the clock minute Zoom stamped it with
+ * (minutes since midnight, local time), and open while Zoom is still writing it (its text ends in "…") */
+export type ZoomTranscriptEntry = { name: string; text: string; minute: number; open?: boolean }
+/** byMute: `speaking` is only the one other person not muted (Teams meetings mark nobody), not a mark of the app.
+ * transcript: the entries of Zoom's Transcript panel, only there when the panel is (empty while nothing is written yet) */
+export type CallReading = { speaking: string[]; participants: string[]; me: string | null; byMute?: boolean; transcript?: ZoomTranscriptEntry[] }
 
 // A role has two names: macOS Accessibility says AXTabGroup, AXStaticText, AXRow, AXOutline; AT-SPI (Linux) says
 // page tab, label/static/text, table row/list item, tree table/table/list. The rules below know both. Windows's helper
@@ -106,14 +110,64 @@ export function zoomLinuxTile(name: string): { name: string; talking: boolean } 
 }
 
 const zoomCaption = (n: AxNode) => n.r === 'caption' || /caption|transcript/i.test(n.i ?? '')
-  || /^(?:(?:closed|live|full) )?(?:captions?|transcript(?:ion)?)$/i.test(n.d ?? n.t ?? '')
+  || /^(?:(?:closed|live|full) )?(?:captions?|transcript(?:ion)?)(?: list)?$/i.test(n.d ?? n.t ?? '')
+
+// Zoom's Transcript panel (Zoom Workplace 7.2.1 on Linux, measured): a list "Transcript list" whose entries are each an
+// element named "<name> <HH:MM>  said" with the words as its description, and labels under it (name, time, words; a
+// continuation entry leaves the name and time labels empty but keeps its own name). The entry being spoken ends in "…"
+// and grows. Only English was seen: another language reads as no entries, never a wrong name.
+const TRANSCRIPT_PANEL = /^transcript(?: list)?$/i
+const SAID = /^(.+?)\s+(\d{1,2}):(\d{2})(?::\d{2})?(?:\s?([AaPp])\.?[Mm]\.?)?\s+said$/
+const OPEN_TEXT = /\s*(?:…|\.\.\.)\s*$/
+
+/** "Ana Ruiz 11:12  said" → Ana Ruiz at minute 672; null when it isn't a transcript entry's header */
+export function zoomSaid(header: string): { name: string; minute: number } | null {
+  const m = SAID.exec(header.normalize('NFKC').replace(/\s+/g, ' ').trim())
+  if (!m) return null
+  let h = Number(m[2])
+  const min = Number(m[3])
+  if (min > 59) return null
+  if (m[4]) {
+    if (h < 1 || h > 12) return null
+    h = (h % 12) + (/p/i.test(m[4]) ? 12 : 0)
+  } else if (h > 23) return null
+  const name = cleanZoom(m[1])
+  return name ? { name, minute: h * 60 + min } : null
+}
+
+/** a transcript entry: the element whose name (or description) is its "<name> <time> said" header */
+function zoomEntry(n: AxNode, up: AxNode[]): ZoomTranscriptEntry | null {
+  if (n.r === 'push button' || n.r === 'AXButton') return null
+  const fields = [n.t, n.d, n.v].filter((x): x is string => !!x?.trim())
+  const header = fields.find((f) => SAID.test(f.normalize('NFKC').replace(/\s+/g, ' ').trim()))
+  if (!header || !up.some((a) => texts(a).some((x) => TRANSCRIPT_PANEL.test(x.trim())))) return null
+  const said = zoomSaid(header)
+  if (!said) return null
+  // the words: the entry's other field; else its last label with words (the name and time labels come first)
+  let text = fields.find((f) => f !== header)
+  if (!text) walk(n, (x) => {
+    const w = x === n ? undefined : (x.t ?? x.v)?.trim()
+    if (w && STATIC_TEXT.has(x.r) && !/^\d{1,2}:\d{2}/.test(w) && cleanZoom(w) !== said.name) text = w
+  })
+  if (!text) return null
+  const open = OPEN_TEXT.test(text)
+  text = text.replace(OPEN_TEXT, '').replace(/\s+/g, ' ').trim()
+  return text ? { ...said, text, ...(open ? { open } : {}) } : null
+}
 
 function readZoom(windows: AxWindow[]): CallReading {
   const speaking: string[] = [], participants: string[] = []
   const linuxTiles: Array<{ name: string; talking: boolean }> = []
+  const transcript = new Map<string, ZoomTranscriptEntry>()
+  /** the Transcript panel's list is there, entries or not */
+  let panel = false
   let me: string | null = null
   for (const w of windows) {
     walk(w.tree, (n, up) => {
+      // an entry of the Transcript panel (it says who said what, not who is talking now)
+      if (OUTLINE.has(n.r) && texts(n).some((x) => TRANSCRIPT_PANEL.test(x.trim()))) panel = true
+      const entry = zoomEntry(n, up)
+      if (entry) { transcript.set(`${low(entry.name)}|${entry.minute}|${entry.text}`, entry); return }
       // the words are the description on a Mac and Linux, the name under UI Automation (Windows)
       const tileWords = n.d ?? n.t
       if (TAB_GROUP.has(n.r) && tileWords) {
@@ -157,7 +211,7 @@ function readZoom(windows: AxWindow[]): CallReading {
   // says nothing about who talks, so it reads as nobody.
   const marked = uniq(linuxTiles.filter((t) => t.talking).map((t) => t.name))
   if (uniq(linuxTiles.map((t) => t.name)).length >= 3 && marked.length === 1) speaking.push(marked[0])
-  return { speaking: uniq(speaking), participants: uniq(participants), me }
+  return { speaking: uniq(speaking), participants: uniq(participants), me, ...(panel || transcript.size ? { transcript: [...transcript.values()] } : {}) }
 }
 
 // ---- Google Meet (in Chrome, Arc, Brave, Edge; Safari and Firefox too where they show the same tree) ----

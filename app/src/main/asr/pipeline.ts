@@ -38,7 +38,8 @@ export function createPipeline(p: {
   /** trouble worth telling the person about; each kind is reported once */
   onWarn?: (kind: Exclude<TranscribeWarn, 'no-speech-model'>) => void
   /** who said a line of the other side, as the call app showed it (callNames); null: Them */
-  nameOf?: (startMs: number, endMs: number) => string | null
+  /** who said a line of the other side; its words help where the call app writes its own transcript (Zoom) */
+  nameOf?: (startMs: number, endMs: number, text?: string) => string | null
   /** the meeting's spellings of names and companies (vocab.ts respell) */
   respell?: (text: string) => string
   /** the echo canceller for the mic (asr/aec3.ts); null: none (the mic goes to whisper as it is) */
@@ -111,7 +112,7 @@ export function createPipeline(p: {
 
   const spell = (t: string) => { try { return p.respell?.(t) ?? t } catch { return t } }
   // the mic is always the person using Yogurt
-  const speakerOf = (l: Line) => { if (l.track === 'me') return 'me'; try { return segmentSpeaker(p.nameOf?.(l.startMs, l.endMs)) } catch { return null } }
+  const speakerOf = (l: Line) => { if (l.track === 'me') return 'me'; try { return segmentSpeaker(p.nameOf?.(l.startMs, l.endMs, l.text)) } catch { return null } }
   const out = (l: Line, hidden = false): Out => ({ meetingId: p.meetingId, track: l.track, startMs: l.startMs, endMs: l.endMs, text: spell(l.text), speaker: speakerOf(l), ...(hidden ? { hidden: true } : {}) })
   const give = (lines: Line[]) => {
     if (!lines.length) return

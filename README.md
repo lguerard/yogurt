@@ -33,7 +33,7 @@ brew install --cask frigadehq/yogurt/yogurt
 - **Meeting summaries.** Yogurt writes up the conversation and any notes you add.
 - **Private by default.** Your audio, transcripts and AI processing stay on your computer.
 - **Free and open source.** You can use Yogurt without an account.
-- **Who said what.** Yogurt names speakers from Zoom, Teams and Meet on Mac, Windows and Linux.
+- **Who said what.** Yogurt names speakers from Zoom, Teams and Meet on Mac, Windows and Linux. With Zoom's Transcript panel open, it also matches each line to who Zoom says said it.
 - **Languages.** Multi-language mode transcribes 99 languages, follows each side of the call in its own language, and keeps up when someone switches languages mid-meeting.
 - **Recording reminders.** Yogurt offers to record when a supported call starts.
 - **Answers with sources.** Yogurt answers questions across meetings and links to the source.

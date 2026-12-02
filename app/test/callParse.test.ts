@@ -130,6 +130,67 @@ describe('Zoom', () => {
   })
 })
 
+// ---- Zoom's Transcript panel, as Zoom Workplace 7.2.1 on Linux shows it (KDE, X11; names made up) ----
+/** an entry: "<name> <time>  said" with the words as description, and the labels under it (empty on a continuation) */
+const said = (name: string, time: string, text: string, continuation = false) => node('filler', {},
+  node('filler', { t: `${name} ${time}  said`, d: text },
+    node('label', continuation ? {} : { t: name }), node('label', continuation ? {} : { t: time }),
+    node('label'), node('label'), node('label'), node('label', { t: text })))
+const transcriptPanel = (title: string, list: string, ...entries: AxNode[]) => node('panel', {},
+  node('label', { t: title }), node('push button', { t: 'More' }), node('push button', { t: 'Pop out' }), node('push button', { t: 'Close' }),
+  node('filler', { t: 'Search' }, node('text', { t: 'Search' }), node('push button', { t: 'Clear search keyword' })),
+  node('list', { t: list }, ...entries))
+const linuxMeeting = (...extra: AxNode[]) => win(node('frame', { t: 'Meeting' }, node('panel', {},
+  node('push button', { t: 'video item Alex Morgan Active Speaker' }), node('push button', { t: 'video item Dana Smith Active Speaker' }),
+  node('push button', { t: 'Transcript' }), node('push button', { t: 'Meeting Transcriptions' }),
+  node('panel', { t: 'Captions' }, node('list')), ...extra)), 'Meeting')
+
+describe("Zoom's Transcript panel", () => {
+  it('reads who said what, continuation entries by their own name, and the entry still being spoken as open', () => {
+    const r = readCall('zoom', [linuxMeeting(transcriptPanel('Transcript', 'Transcript list',
+      said('Dana Smith', '11:12', 'then they do the deconvolution at least for one fish, and then the rest'),
+      said('Dana Smith', '11:12', 'with deconvolution inside.', true),
+      said('Ann Lee (Host)', '11:13', "Yeah, I know what you mean, but this doesn't necessarily change…"),
+    ))])
+    expect(r.transcript).toEqual([
+      { name: 'Dana Smith', minute: 672, text: 'then they do the deconvolution at least for one fish, and then the rest' },
+      { name: 'Dana Smith', minute: 672, text: 'with deconvolution inside.' },
+      { name: 'Ann Lee', minute: 673, text: "Yeah, I know what you mean, but this doesn't necessarily change", open: true },
+    ])
+    // the tiles still read as before: every tile marked is nobody talking
+    expect(r).toMatchObject({ speaking: [], participants: ['Alex Morgan', 'Dana Smith'], me: null })
+  })
+
+  it('takes the words from the last label when the entry has no description, and reads 12-hour times', () => {
+    const entry = node('filler', { t: 'Dana Smith 2:05 PM said' }, node('label', { t: 'Dana Smith' }), node('label', { t: '2:05 PM' }), node('label', { t: 'Sounds good.' }), node('label'))
+    expect(readCall('zoom', [linuxMeeting(transcriptPanel('Transcript', 'Transcript list', entry))]).transcript)
+      .toEqual([{ name: 'Dana Smith', minute: 14 * 60 + 5, text: 'Sounds good.' }])
+  })
+
+  it('a transcript line that reads "Talking: …" is not the floating window\'s talking label', () => {
+    const r = readCall('zoom', [linuxMeeting(transcriptPanel('Transcript', 'Transcript list', said('Dana Smith', '11:12', 'Talking: Bo Park')))])
+    expect(r.speaking).toEqual([])
+    expect(r.transcript?.[0].text).toBe('Talking: Bo Park')
+  })
+
+  it('reads nothing from a panel in another language, outside a transcript list, or without the header', () => {
+    const fr = (n: string) => node('filler', { t: `${n} 11:12  a dit`, d: 'bonjour à tous' }, node('label', { t: n }))
+    expect(readCall('zoom', [linuxMeeting(transcriptPanel('Transcription', 'Liste de transcription', fr('Dana Smith')))]).transcript).toBeUndefined()
+    // the same entry shape outside the Transcript panel (a chat, a document) is no entry
+    expect(readCall('zoom', [linuxMeeting(node('list', { t: 'Chat' }, said('Dana Smith', '11:12', 'hello')))]).transcript).toBeUndefined()
+    // the panel with nothing in it yet is there, with no entries
+    expect(readCall('zoom', [linuxMeeting(transcriptPanel('Transcript', 'Transcript list', node('filler', { t: 'Dana Smith', d: 'hello' })))]).transcript).toEqual([])
+    // a Zoom window without the panel keeps its reading as it was
+    expect(readCall('zoom', [linuxMeeting()])).toEqual({ speaking: [], participants: ['Alex Morgan', 'Dana Smith'], me: null })
+  })
+
+  it('never logs what was said or who said it', () => {
+    const text = summarize([linuxMeeting(transcriptPanel('Transcript', 'Transcript list', said('Dana Smith', '11:12', 'the deconvolution is done')))], 200)
+    expect(text).not.toContain('Dana')
+    expect(text).not.toContain('deconvolution')
+  })
+})
+
 // ---- Google Meet in a browser: names as text in each tile, the talking tile marked by a class ----
 /** a tile: the name text seven levels down, the class marks on the tile's own elements */
 const meetTile = (name: string, classes: string[] = []) => {

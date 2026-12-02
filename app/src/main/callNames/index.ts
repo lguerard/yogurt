@@ -2,11 +2,13 @@ import type { RecordingStart } from '../meeting'
 import type { Meeting, Store } from '../store'
 import { nameFor, othersIn, type CallSample } from './attribute'
 import { readCall, summarize, type AxWindow, type CallKind } from './parse'
+import { myZoomName, transcriptName, zoomTranscriptLog, type ZoomTranscriptLog } from './zoomTranscript'
 
 /**
  * Names from the call: while a meeting records, the call app it is in (Zoom, Teams, Meet in a browser) is read through
  * the accessibility tree about twice a second (macOS Accessibility, AT-SPI on Linux, UI Automation on Windows), and each line of the other side
  * is named after the person the app shows talking, or the only other person in the call. The mic is always You.
+ * Zoom's own Transcript panel, while it is open, names a line by its words (zoomTranscript.ts), before anything else.
  * Without the permission, in another app, or when the app shows nothing clear, lines of the other side are Them.
  * Nothing is guessed, and nothing leaves the computer.
  */
@@ -67,7 +69,7 @@ const LOGGED_CHANGES = 30
 const LOOK_BACK_MS = 2 * 60_000
 
 type Sample = Omit<CallSample, 'ms'> & { t: number }
-type Session = { app: string | null; ids: string[]; pids?: number[]; heardAt: number; quietMs: number; restarts: number; samples: Sample[]; priorLines: Set<number>; watch?: { stop(): void }; everyApp: boolean; offset?: number; startedAt: number; pictured: boolean; missPictured?: boolean; picturedPeople?: boolean; picturedTalking?: boolean; errors: Set<string>; last: string; logged: number; /** a call window with people was read (Zoom, Teams) */ windowSeen?: CallKind; /** since when the readings say that window is gone, and the last one that said so */ goneSince?: number; goneAt?: number }
+type Session = { app: string | null; ids: string[]; pids?: number[]; heardAt: number; quietMs: number; restarts: number; samples: Sample[]; /** Zoom's Transcript panel, as read */ zoom: ZoomTranscriptLog; priorLines: Set<number>; watch?: { stop(): void }; everyApp: boolean; offset?: number; startedAt: number; pictured: boolean; missPictured?: boolean; picturedPeople?: boolean; picturedTalking?: boolean; errors: Set<string>; last: string; logged: number; /** a call window with people was read (Zoom, Teams) */ windowSeen?: CallKind; /** since when the readings say that window is gone, and the last one that said so */ goneSince?: number; goneAt?: number }
 
 export function hookCallNames(p: {
   store: Pick<Store, 'meeting' | 'segments' | 'setSegmentSpeakers' | 'updateMeeting' | 'saveRecordingSpeakers' | 'recordingSpeakers'>
@@ -101,6 +103,8 @@ export function hookCallNames(p: {
     const zero = s.offset ?? s.startedAt
     return s.samples.map(({ t, ...r }) => ({ ...r, ms: t - zero - APP_LAG_MS }))
   }
+  /** my own names: Settings', the computer's, and any the call app marks as me */
+  const mineIn = (s: Session) => [...p.myNames(), ...s.samples.flatMap((x) => (x.me ? [x.me] : []))]
 
   /** the call window was read again after the readings said it was gone */
   const windowBack = (s: Session) => {
@@ -140,7 +144,9 @@ export function hookCallNames(p: {
       if (!s.errors.has(why)) { s.errors.add(why); log(`call names: ${why}`) }
       return
     }
-    const { byMute, ...r } = readCall(kind, l.windows, { myNames: p.myNames() })
+    const { byMute, transcript, ...r } = readCall(kind, l.windows, { myNames: p.myNames() })
+    // Zoom's Transcript panel: its entries are kept for the meeting (never logged: they are what people said)
+    if (transcript) s.zoom.add(l.t, transcript)
     // The first reading of each meeting goes to the log in short, so a real call shows what its app gives. Teams opens
     // the mic on its join screen, minutes before the call (#138), so the first reading with people in it goes there too.
     // Meet's lobby shows people too (#112), so the first reading with someone marked talking goes there as well, long
@@ -184,7 +190,7 @@ export function hookCallNames(p: {
   p.onStart((m) => {
     for (const end of [...looks]) end()
     const ids = watchIds(m.app)
-    const s: Session = { app: m.app, ids, heardAt: now(), quietMs: QUIET_MS, restarts: 0, everyApp: !m.app, samples: [], priorLines: new Set(p.store.segments(m.id, { hidden: true }).map((line) => line.id)), startedAt: m.resume ? m.resume.startedAt - m.resume.startMs : m.startedAt, pictured: false, errors: new Set(), last: '', logged: 0 }
+    const s: Session = { app: m.app, ids, heardAt: now(), quietMs: QUIET_MS, restarts: 0, everyApp: !m.app, samples: [], priorLines: new Set(p.store.segments(m.id, { hidden: true }).map((line) => line.id)), zoom: zoomTranscriptLog(), startedAt: m.resume ? m.resume.startedAt - m.resume.startMs : m.startedAt, pictured: false, errors: new Set(), last: '', logged: 0 }
     sessions.set(m.id, s)
     if (!ids.length) { log(`call names: ${m.app} can't be read, the other side is Them`); return }
     begin(m.id, s)
@@ -227,10 +233,20 @@ export function hookCallNames(p: {
       await p.transcribed(m.id)
       const tl = timeline(s)
       if (m.transcriptionDeferred) p.store.saveRecordingSpeakers(m.id, tl)
-      const o = { myNames: p.myNames() }
-      // every line of the other side again, now that the whole call is known
-      const lines = p.store.segments(m.id, { hidden: true }).filter((x) => x.track === 'them' && !s.priorLines.has(x.id))
-      const names = lines.map((x) => ({ id: x.id, speaker: nameFor(x, tl, o) }))
+      // Zoom's transcript says which name is mine when my own lines are written under it
+      const entries = s.zoom.timed(s.offset ?? s.startedAt)
+      const all = p.store.segments(m.id, { hidden: true }).filter((x) => !s.priorLines.has(x.id))
+      const myZoom = myZoomName(all.filter((x) => x.track === 'me' && !x.hidden), entries)
+      const o = { myNames: [...p.myNames(), ...(myZoom ? [myZoom] : [])] }
+      const mine = [...mineIn(s), ...o.myNames]
+      // every line of the other side again, now that the whole call is known: Zoom's transcript first, then the call's marks
+      const lines = all.filter((x) => x.track === 'them')
+      let fromZoom = 0
+      const names = lines.map((x) => {
+        const zoom = transcriptName(x, entries, mine)
+        if (zoom) fromZoom++
+        return { id: x.id, speaker: zoom ?? nameFor(x, tl, o) }
+      })
       const moved = names.filter((x, i) => x.speaker !== lines[i].speaker)
       if (moved.length) p.store.setSegmentSpeakers(moved)
       // everyone seen in the call is one of the people at the meeting
@@ -239,6 +255,8 @@ export function hookCallNames(p: {
       const added = othersIn(tl, o).filter((n) => !known.has(n.toLocaleLowerCase()))
       if (cur && added.length) p.store.updateMeeting(m.id, { attendees: [...cur.attendees, ...added.map((name) => ({ name, email: null }))] })
       log(`call names: ${s.samples.length} readings, ${names.filter((x) => x.speaker).length} of ${lines.length} lines of the other side named, ${added.length} people added`)
+      // counts only, as everywhere in main.log
+      if (s.zoom.entries.length) log(`call names: ${s.zoom.entries.length} Zoom transcript entries, ${fromZoom} lines named from them${myZoom ? ', my own Zoom name told from my lines' : ''}`)
       if (moved.length || added.length) p.changed(m.id)
     })().catch((e) => console.error('call names after the meeting failed', e)).finally(() => { sessions.delete(m.id); finals.delete(m.id) })
     finals.set(m.id, final)
@@ -252,7 +270,7 @@ export function hookCallNames(p: {
       if (s.watch && s.app && !s.pids && p.micPids?.(s.app).length) {
         log(`call names: ${s.app} is on the mic now, reading only its process`)
         s.watch.stop(); s.watch = undefined
-        s.samples = []; s.heardAt = now(); s.pictured = false; s.picturedPeople = false; s.picturedTalking = false
+        s.samples = []; s.zoom = zoomTranscriptLog(); s.heardAt = now(); s.pictured = false; s.picturedPeople = false; s.picturedTalking = false
         s.windowSeen = undefined; s.goneSince = undefined; s.goneAt = undefined
         begin(id, s)
         continue
@@ -276,10 +294,13 @@ export function hookCallNames(p: {
       const myNames = p.myNames()
       return (startMs: number, endMs: number) => nameFor({ startMs, endMs }, samples, { myNames })
     },
-    /** the name for a line of the other side just heard, or null for Them */
-    nameFor(meetingId: string, startMs: number, endMs: number): string | null {
+    /** the name for a line of the other side just heard, or null for Them. With its words, Zoom's transcript written
+     * so far can name it (Zoom writes a little late: the names after the meeting look again with all of it) */
+    nameFor(meetingId: string, startMs: number, endMs: number, text?: string): string | null {
       const s = sessions.get(meetingId)
-      return s?.samples.length ? nameFor({ startMs, endMs }, timeline(s), { myNames: p.myNames() }) : null
+      if (!s) return null
+      const zoom = text && s.zoom.entries.length ? transcriptName({ startMs, endMs, text }, s.zoom.timed(s.offset ?? s.startedAt), mineIn(s)) : null
+      return zoom ?? (s.samples.length ? nameFor({ startMs, endMs }, timeline(s), { myNames: p.myNames() }) : null)
     },
     /**
      * The meeting's call window (watch.ts ends the call when it has been gone a while): null until one with people was
