@@ -6,6 +6,7 @@
 //!   browser-title ID       {"title": the app's front window title, or null}
 //!   call-watch MS ID...    one JSON line every MS with the call app's windows (yogurt-mac's call-watch)
 //!   app-windows ID...      [{"id","app","title","x","y","w","h"}] the apps' windows on screen, for slides (Linux; [] elsewhere)
+//!   dictation-deliver MODE copies for local clipboard history and pastes in eligible controls (Windows)
 //!
 //! IDs are the program's file name: "zoom.exe" (lowercased) on Windows, "zoom" or a Flatpak app id on Linux.
 
@@ -22,6 +23,8 @@ mod calls;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(windows)]
+mod clipboard;
+#[cfg(windows)]
 mod win;
 #[cfg(windows)]
 mod wincalls;
@@ -34,7 +37,7 @@ use win as os;
 use serde_json::{json, Value};
 use std::io::Write;
 
-const USAGE: &str = "yogurt-system mic-apps | running-apps APP_ID... | browser-title APP_ID | call-watch MS APP_ID... | app-windows APP_ID...";
+const USAGE: &str = "yogurt-system mic-apps | running-apps APP_ID... | browser-title APP_ID | call-watch MS APP_ID... | held KEYS | escape-watch | app-windows APP_ID...";
 
 fn out(v: Value) {
     let mut stdout = std::io::stdout().lock();
@@ -76,6 +79,54 @@ fn main() {
             // Windows lists every window through Electron already
             #[cfg(not(target_os = "linux"))]
             out(parse::app_windows_json(&[]));
+        }
+        Some("held") => {
+            #[cfg(windows)]
+            win::held(args.get(1).map(String::as_str).unwrap_or(""));
+            #[cfg(not(windows))]
+            fail("held: Windows only")
+        }
+        Some("escape-watch") => {
+            #[cfg(windows)]
+            win::escape_watch();
+            #[cfg(not(windows))]
+            fail("escape-watch: Windows only")
+        }
+        Some("dictation-sound") => {
+            #[cfg(windows)]
+            {
+                use std::os::windows::ffi::OsStrExt;
+                use windows::{core::{w, PCWSTR}, Win32::Media::Audio::{PlaySoundW, SND_ALIAS, SND_FILENAME, SND_NODEFAULT, SND_SYNC, SND_SYSTEM}};
+                let (file, alias) = match args.get(1).map(String::as_str) {
+                    Some("start") => ("dictation-start.wav", w!("SystemDefault")),
+                    Some("done") => ("dictation-done.wav", w!("SystemAsterisk")),
+                    _ => fail("dictation-sound start|done"),
+                };
+                if win::dictation_target().allows_sound() {
+                    // resources\sounds next to resources\bin, the same files the Mac plays; the system's sound without it
+                    let path = std::env::current_exe().ok().and_then(|exe| Some(exe.parent()?.parent()?.join("sounds").join(file)));
+                    let path: Option<Vec<u16>> = path.map(|p| p.as_os_str().encode_wide().chain([0]).collect());
+                    unsafe {
+                        let played = path.is_some_and(|p| PlaySoundW(PCWSTR(p.as_ptr()), None, SND_FILENAME | SND_SYNC | SND_NODEFAULT | SND_SYSTEM).as_bool());
+                        if !played { let _ = PlaySoundW(alias, None, SND_ALIAS | SND_SYNC | SND_NODEFAULT | SND_SYSTEM); }
+                    }
+                }
+            }
+            #[cfg(not(windows))]
+            fail("dictation-sound: Windows only")
+        }
+        Some("dictation-deliver") => {
+            #[cfg(windows)]
+            match args.get(1).map(String::as_str) {
+                Some(mode @ ("paste" | "copy" | "copy-only")) if args.len() == 2 ||
+                    (args.len() == 3 && mode == "paste" && args[2] == "restore") => {
+                    let result = clipboard::transfer(mode != "copy", mode == "paste", args.len() == 3).unwrap_or(clipboard::Transfer::Failed);
+                    std::process::exit(result as i32);
+                }
+                _ => std::process::exit(1),
+            }
+            #[cfg(not(windows))]
+            fail("dictation-deliver: Windows only")
         }
         _ => fail(USAGE),
     }

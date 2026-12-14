@@ -204,3 +204,31 @@ describe('the engine\'s own lines reach main.log (#190)', () => {
     expect(console.info).toHaveBeenCalledWith('NOTES', 'notes engine: plans for 14.7 GiB of graphics memory')
   })
 })
+
+it('passes native agent history, function results, tokens and cancellation through the worker', async () => {
+  const e = new UtilityEngine('engine.js'), ac = new AbortController(), tokens: string[] = []
+  const request = { history: [{ type: 'user' as const, text: 'Fixture question' }, { type: 'model' as const, response: [] }], maxTokens: 1024 }
+  const pending = e.agent(request, text => tokens.push(text), ac.signal)
+  expect(procs[0].sent[0]).toMatchObject({ type: 'agent', request })
+  procs[0].token('agent', 'A fact. [1]')
+  ac.abort()
+  expect(procs[0].sent[1]).toMatchObject({ type: 'abort', targetId: procs[0].sent[0].id })
+  const response = { text: 'A fact. [1]', history: request.history, calls: [], read: 12, written: 6 }
+  procs[0].answer('abort'); procs[0].answer('agent', response)
+  expect(await pending).toEqual(response)
+  expect(tokens).toEqual(['A fact. [1]'])
+  e.dispose()
+})
+
+describe('the notes engine when Yogurt quits (#241)', () => {
+  it('quitting while the model loads on the graphics card stops it plainly, and nothing starts again', async () => {
+    const e = new UtilityEngine('engine.js', { gpuFallback: true, ...limits })
+    const caught = e.load('m.gguf', 32768, 8192).catch((x) => x)
+    e.dispose()
+    const err = await caught
+    // not a graphics failure: that would load the model again without the card, keeping the old Yogurt alive
+    expect(err).not.toBeInstanceOf(GraphicsGaveUpError)
+    await expect(e.load('m.gguf', 32768, 8192)).rejects.toThrow()
+    expect(procs).toHaveLength(1)
+  })
+})

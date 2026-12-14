@@ -44,7 +44,7 @@ export function initMeetings(s: Store, settings: () => Settings | boolean = () =
 }
 function recordingMode(previous?: Meeting) {
   const settings = timing(), transcribe = transcriptionTimingSetting(settings)
-  const pending = previous?.transcriptionDeferred && previous.transcriptionPending
+  const pending = previous?.transcriptionPending
   // Appending live lines beyond an unfinished batch would skip the earlier audio on its next pass.
   return {
     summaryManual: summaryTimingSetting(settings) === 'manual',
@@ -74,8 +74,9 @@ export const withStopState = <T extends Meeting>(m: T): T => {
 export function startMeeting(p: { title: string; event: CalEvent | null; app: string | null; folderId?: string }): Meeting {
   if (!store) throw new Error('Meetings are not ready yet')
   if (active) return active
+  // first, so a note linked before the event moved is found by its new id
+  if (p.event) refreshEventSnapshots([p.event])
   const existing = p.event && eventIds(p.event).map((id) => store!.meetingForEvent(id)).find(Boolean)
-  if (existing) refreshEventSnapshots([p.event!])
   if (existing?.state === 'prepared') return startPreparedMeeting(existing.id, p.app)!
   // Finished notes open their guarded Resume action before capture can append to them.
   if (existing) return withStopState(store.meeting(existing.id)!)
@@ -101,7 +102,7 @@ export function bindMeetingApp(id: string, app: string): Meeting | undefined {
 }
 
 /** A hand-written note can start recording later in the same meeting. */
-export function createFolderNote(folderId: string): Meeting {
+export function createFolderNote(folderId?: string): Meeting {
   if (!store) throw new Error('Meetings are not ready yet')
   const m = store.createMeeting({ title: t('Meeting'), startedAt: Date.now(), endedAt: null, eventId: null,
     app: null, attendees: [], state: 'prepared', folderId })
@@ -112,8 +113,9 @@ export function createFolderNote(folderId: string): Meeting {
 /** Prepare an agenda without opening the microphone or joining the post-recording recovery queue. */
 export function prepareMeeting(event: CalEvent): Meeting {
   if (!store) throw new Error('Meetings are not ready yet')
+  refreshEventSnapshots([event])
   const existing = eventIds(event).map((id) => store!.meetingForEvent(id)).find(Boolean)
-  if (existing) { refreshEventSnapshots([event]); return store.meeting(existing.id)! }
+  if (existing) return existing
   const m = store.createMeeting({
     title: event.title || t('Meeting'), titleSource: 'calendar', startedAt: event.start, endedAt: null,
     eventId: event.id, eventStartedAt: event.start, eventEndedAt: event.end, eventTitle: event.title, ownEmail: event.ownEmail ?? null,
@@ -165,7 +167,7 @@ export function pauseMeetingClock(id: string, paused: boolean) {
 
 /** What ended a recording, for main.log: a Stop button (the note, the widget, the menu bar, the stop card), the call
  *  ending, the recorder giving up, quitting, or an AI app */
-export type StopBy = 'note' | 'widget' | 'menu' | 'card' | 'call-ended' | 'recorder' | 'quit' | 'ai-app'
+export type StopBy = 'note' | 'widget' | 'menu' | 'card' | 'call-ended' | 'recorder' | 'quit' | 'ai-app' | 'shortcut'
 export function stopMeeting(id: string, by?: StopBy): MeetingView | undefined {
   if (!store) return undefined
   const pending = pendingStops.get(id)
@@ -218,14 +220,16 @@ export function renameMeeting(id: string, raw: string): Meeting | undefined {
 export const PEOPLE_MAX = 100
 const tidy = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '')
 
-/** Who was there, as the person set it: names tidied, rows without a name dropped */
+/** People as given: names tidied, rows without a name dropped, at most PEOPLE_MAX */
+export const tidyPeople = (people: { name?: unknown; email?: unknown }[]) => people.slice(0, PEOPLE_MAX).flatMap(p => {
+  const name = tidy(p?.name, TITLE_MAX)
+  return name ? [{ name, email: tidy(p?.email, TITLE_MAX) || null }] : []
+})
+
+/** Who was there, as the person set it */
 export function setAttendees(id: string, people: unknown): Meeting | undefined {
   if (!store || !store.meeting(id) || !Array.isArray(people)) return undefined
-  const attendees = people.slice(0, PEOPLE_MAX).flatMap((p: { name?: unknown; email?: unknown }) => {
-    const name = tidy(p?.name, TITLE_MAX)
-    return name ? [{ name, email: tidy(p?.email, TITLE_MAX) || null }] : []
-  })
-  return update(id, { attendees, keepAttendees: true })
+  return update(id, { attendees: tidyPeople(people), keepAttendees: true })
 }
 
 /** Change one attendee against the current membership, including Undo after the popover closes. */
