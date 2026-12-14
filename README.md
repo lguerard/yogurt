@@ -213,7 +213,7 @@ Meeting data stays local unless you share a note; Yogurt goes online for model d
 
 <br>
 
-> Yes, for in-person meetings. When you record a room on one microphone, Yogurt tells people apart by their voices after the meeting (speaker diarization) and labels them Speaker 1, Speaker 2 and so on. On calls, your side and the other side are already recorded separately, and names come from Zoom, Teams and Meet; when the call app doesn’t say who is talking, the line shows as Them. It all runs on your computer with a small model, about 100 MB, and voices aren’t kept after the meeting. Turn **Tell speakers apart** on or off in **Settings**.
+> Yes, for in-person meetings. When you record a room on one microphone, Yogurt tells people apart by their voices after the meeting (speaker diarization) and labels them Speaker 1, Speaker 2 and so on. On calls, your side and the other side are already recorded separately, and names come from Zoom, Teams and Meet; when the call app doesn’t say who is talking, the line shows as Them. It all runs on your computer with a small model, about 100 MB, and voices aren’t kept after the meeting unless you ask. Turn **Tell speakers apart** on or off in **Settings**. Under it, **Tell voices apart on calls** also labels the other side of a call Speaker 1, Speaker 2 when the call app names no one, and only for voices Yogurt is sure of. **Remember voices** keeps the voices you name on this computer so later meetings name them too; you can forget one or all of them there.
 
 </details>
 
