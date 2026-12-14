@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openStore, type Store } from '../src/main/store'
-import { createAutoExporter, Debounce, exportMarkdown, exportStem, idInFile, pickName } from '../src/main/autoExport'
+import { audioName, createAutoExporter, Debounce, exportMarkdown, exportStem, idInFile, keepFrontMatter, pickName, recordingLine } from '../src/main/autoExport'
 import type { Meeting, Segment } from '../src/shared/types'
 
 const at = new Date(2026, 2, 7, 9, 5).getTime()
@@ -64,6 +64,27 @@ describe('idInFile', () => {
     expect(idInFile('# Notes\nyogurt-id: abc')).toBeNull()
     expect(idInFile('')).toBeNull()
   })
+  it('finds it wherever the person put it, such as after a property they added', () => {
+    expect(idInFile('---\nproject: Atlas\nyogurt-id: abc-123\ntags: [work]\n---\n\n# Hi')).toBe('abc-123')
+    expect(idInFile('---\nproject: Atlas\n---\n\nyogurt-id: abc')).toBeNull()
+  })
+})
+
+describe('keepFrontMatter', () => {
+  const generated = '---\nyogurt-id: m1\n---\n\n# Roadmap\n'
+  it('keeps the properties the person added, and only one yogurt-id', () => {
+    const kept = keepFrontMatter('---\nproject: Atlas\nyogurt-id: m1\nstatus: draft\n---\n\n# Old\n', generated)
+    expect(kept).toBe('---\nyogurt-id: m1\nproject: Atlas\nstatus: draft\n---\n\n# Roadmap\n')
+  })
+  it('the folders in the file are Yogurt’s too: the generated ones take their place', () => {
+    const kept = keepFrontMatter('---\nyogurt-id: m1\nfolders:\n  - "Old"\n  - "Older"\nstatus: draft\n---\n\n# Old\n', '---\nyogurt-id: m1\nfolders:\n  - "New"\n---\n\n# Roadmap\n')
+    expect(kept).toBe('---\nyogurt-id: m1\nfolders:\n  - "New"\nstatus: draft\n---\n\n# Roadmap\n')
+    expect(keepFrontMatter('---\nfolders: [Old]\nyogurt-id: m1\ntags:\n  - work\n---\n\n# Old\n', generated)).toBe('---\nyogurt-id: m1\ntags:\n  - work\n---\n\n# Roadmap\n')
+  })
+  it('takes the generated body and the generated id when the file had none', () => {
+    expect(keepFrontMatter('# Notes\n', generated)).toBe(generated)
+    expect(keepFrontMatter('---\nproject: Atlas\n---\n\n# Old\n', generated)).toBe(generated)
+  })
 })
 
 const meeting = (over: Partial<Meeting> = {}): Meeting => ({ id: 'm1', title: 'Roadmap', startedAt: at, endedAt: at + 60_000, eventId: null, app: 'Zoom',
@@ -89,8 +110,40 @@ describe('exportMarkdown', () => {
     expect(out).not.toContain('## My notes')
     expect(out).not.toContain('## Transcript')
   })
+  it('names the meeting’s folders under the id, each as text whatever it holds, and has no such lines without any', () => {
+    const out = exportMarkdown(meeting(), { mine: 'x', enhanced: null, edited: false }, [], false, {}, ['Client work', 'a: "b"\n---'])
+    expect(out.startsWith('---\nyogurt-id: m1\nfolders:\n  - "Client work"\n  - "a: \\"b\\"\\n---"\n---\n\n# Roadmap\n')).toBe(true)
+    expect(exportMarkdown(meeting(), { mine: 'x', enhanced: null, edited: false }, [], false).startsWith('---\nyogurt-id: m1\n---\n\n# Roadmap\n')).toBe(true)
+  })
   it('adds the credit when the setting is on, like Export Markdown', () => {
     expect(exportMarkdown(meeting(), { mine: '', enhanced: null, edited: false }, [], true)).toContain('Recorded with')
+  })
+})
+
+describe('the recording next to a note', () => {
+  it('is named after the note, the side and the kind of file it was recorded as', () => {
+    expect(audioName('2026-03-07 0905 Sync (2).md', 'me', '/x/meetings/m1/me.m4a')).toBe('2026-03-07 0905 Sync (2) - me.m4a')
+    expect(audioName('2026-03-07 0905 Sync.md', 'them', 'C:\\x\\them.ogg')).toBe('2026-03-07 0905 Sync - them.ogg')
+  })
+  it('even the longest note name leaves room for it on every file system', () => {
+    const name = audioName(`${exportStem('😀'.repeat(200), at)} (99).md`, 'them', 'them.m4a')
+    expect(Buffer.byteLength(name)).toBeLessThanOrEqual(255)
+  })
+  it('is linked the standard Markdown way, which Obsidian and other viewers both open', () => {
+    expect(recordingLine({ me: 'A b - me.m4a', them: 'A b - them.m4a' })).toBe('Recording: [You](A%20b%20-%20me.m4a) · [Them](A%20b%20-%20them.m4a)')
+    expect(recordingLine({ them: 'A - them.ogg' })).toBe('Recording: [Them](A%20-%20them.ogg)')
+  })
+  it('a name with brackets, a hash or other letters still makes one whole link', () => {
+    expect(recordingLine({ me: 'Café (plan #2 [draft] - me.m4a' })).toBe('Recording: [You](Caf%C3%A9%20%28plan%20%232%20%5Bdraft%5D%20-%20me.m4a)')
+  })
+  it('no recording, no line', () => {
+    expect(recordingLine({})).toBe('')
+  })
+  it('sits under the date and people, above the notes', () => {
+    const out = exportMarkdown(meeting(), { mine: 'call the bank', enhanced: null, edited: false }, [], false, { me: 'R - me.m4a' })
+    expect(out.indexOf('Recording: [You](R%20-%20me.m4a)')).toBeGreaterThan(out.indexOf('With: Ada, Lin'))
+    expect(out.indexOf('Recording: ')).toBeLessThan(out.indexOf('call the bank'))
+    expect(exportMarkdown(meeting(), { mine: 'x', enhanced: null, edited: false }, [], false)).not.toContain('Recording')
   })
 })
 
@@ -118,7 +171,17 @@ describe('Debounce', () => {
 describe('createAutoExporter', () => {
   let store: Store, root: string, folder: string, on: boolean, busy: Set<string>, now: number
   const statuses: boolean[] = []
-  const make = () => createAutoExporter({ store, indexFile: join(root, 'auto-export.json'), folder: () => (on ? folder : undefined), credit: () => false,
+  /** made-up recordings: the option is on while this is set */
+  let recordings: string | undefined
+  const record = (id: string, track: 'me' | 'them', bytes: string, ext = 'm4a') => {
+    mkdirSync(join(recordings!, id), { recursive: true })
+    writeFileSync(join(recordings!, id, `${track}.${ext}`), bytes)
+  }
+  const audio = async (id: string) => (['me', 'them'] as const).flatMap((track) => {
+    const path = recordings && ['m4a', 'ogg'].map((ext) => join(recordings!, id, `${track}.${ext}`)).find((f) => existsSync(f))
+    return path ? [{ track, path }] : []
+  })
+  const make = () => createAutoExporter({ store, indexFile: join(root, 'auto-export.json'), folder: () => (on ? folder : undefined), credit: () => false, audio,
     busy: (id) => busy.has(id), now: () => now, quietMs: 1000, maxWaitMs: 5000, status: (s) => statuses.push(s.failed) })
   const files = () => readdirSync(folder).sort()
   const add = (title: string, over: Partial<Meeting> = {}) => store.createMeeting({ title, startedAt: at, endedAt: at + 1000, eventId: null, app: null, attendees: [], state: 'done', ...over })
@@ -128,7 +191,7 @@ describe('createAutoExporter', () => {
     store = openStore(':memory:')
     root = mkdtempSync(join(tmpdir(), 'yogurt-auto-export-'))
     folder = join(root, 'Notes'); mkdirSync(folder)
-    on = true; busy = new Set(); now = 0; statuses.length = 0
+    on = true; busy = new Set(); now = 0; statuses.length = 0; recordings = undefined
     vi.spyOn(console, 'error').mockImplementation(() => {})
   })
   afterEach(() => { vi.restoreAllMocks(); try { chmodSync(folder, 0o755) } catch { /* gone */ } rmSync(root, { recursive: true, force: true }) })
@@ -154,6 +217,33 @@ describe('createAutoExporter', () => {
     expect(readFileSync(join(folder, files()[0]), 'utf8')).toContain('later')
     store.updateMeeting(m.id, { title: 'Daily' }); await settle(x)
     expect(files()).toEqual(['2026-03-07 0905 Daily.md'])
+  })
+
+  it('keeps the properties the person added to the file when the meeting changes', async () => {
+    const x = make(); x.start()
+    const m = add('Standup')
+    await settle(x)
+    const file = join(folder, files()[0])
+    writeFileSync(file, readFileSync(file, 'utf8').replace(`yogurt-id: ${m.id}`, `project: Atlas\nyogurt-id: ${m.id}\nstatus: draft`))
+    await settle(x)
+    expect(readFileSync(file, 'utf8')).toContain('project: Atlas')
+    store.setNotes(m.id, { mine: 'later' }); await settle(x)
+    const after = readFileSync(file, 'utf8')
+    expect(after).toContain('project: Atlas')
+    expect(after).toContain('status: draft')
+    expect(after).toContain('later')
+    expect(after.match(/^yogurt-id:/gm)).toHaveLength(1)
+  })
+
+  it('leaves a file whose front matter never closes as it is, and writes beside it', async () => {
+    const x = make(); x.start()
+    const m = add('Standup')
+    await settle(x)
+    const file = join(folder, files()[0])
+    writeFileSync(file, `---\nproject: Atlas\nyogurt-id: ${m.id}\n\n# Half written\n`)
+    store.setNotes(m.id, { mine: 'later' }); await settle(x)
+    expect(readFileSync(file, 'utf8')).toContain('Half written')
+    expect(files().some((name) => name.includes('(2)'))).toBe(true)
   })
 
   it('keeps the file name across restarts, and two meetings with one name get two files', async () => {
@@ -252,5 +342,97 @@ describe('createAutoExporter', () => {
     x.start()
     await x.saveEarlier()
     expect(files()).toEqual(['2026-03-07 0905 Mine.md'])
+  })
+
+  it('keeps the folders named in a file up as the meeting moves between them and as they are renamed or deleted', async () => {
+    const head = () => readFileSync(join(folder, '2026-03-07 0905 Plan.md'), 'utf8').split('\n---\n')[0]
+    let x = make(); x.start()
+    const m = add('Plan'); await settle(x)
+    expect(head()).not.toContain('folders')
+    const a = store.createFolder('Acme'), b = store.createFolder('Client work')
+    store.addToFolder(a.id, m.id); store.addToFolder(b.id, m.id); await settle(x)
+    expect(head()).toContain('folders:\n  - "Acme"\n  - "Client work"')
+    store.renameFolder(a.id, 'Acme Corp'); await settle(x)
+    expect(head()).toContain('folders:\n  - "Acme Corp"\n  - "Client work"')
+    x = make()
+    store.removeFromFolder(a.id, m.id); await settle(x)
+    expect(head()).toContain('folders:\n  - "Client work"')
+    store.deleteFolder(b.id); await settle(x)
+    expect(head()).not.toContain('folders')
+  })
+
+  describe('with recordings saved too', () => {
+    const note = (name: string) => readFileSync(join(folder, name), 'utf8')
+    beforeEach(() => { recordings = join(root, 'meetings') })
+
+    it('puts each side next to the note and links both from it', async () => {
+      const x = make(); x.start()
+      const m = add('Sync'); record(m.id, 'me', 'my voice'); record(m.id, 'them', 'their voices', 'ogg')
+      await settle(x)
+      expect(files()).toEqual(['2026-03-07 0905 Sync - me.m4a', '2026-03-07 0905 Sync - them.ogg', '2026-03-07 0905 Sync.md'])
+      expect(note('2026-03-07 0905 Sync - them.ogg')).toBe('their voices')
+      expect(note('2026-03-07 0905 Sync.md')).toContain('Recording: [You](2026-03-07%200905%20Sync%20-%20me.m4a) · [Them](2026-03-07%200905%20Sync%20-%20them.ogg)')
+    })
+
+    it('a meeting without a recording gets its note and no link', async () => {
+      const x = make(); x.start()
+      add('Quiet'); await settle(x)
+      expect(files()).toEqual(['2026-03-07 0905 Quiet.md'])
+      expect(note('2026-03-07 0905 Quiet.md')).not.toContain('Recording')
+    })
+
+    it('does not write an unchanged recording again, and writes a changed one', async () => {
+      const x = make(); x.start()
+      const m = add('Sync'); record(m.id, 'me', 'my voice'); await settle(x)
+      const file = join(folder, '2026-03-07 0905 Sync - me.m4a')
+      utimesSync(file, 1, 1)
+      store.setNotes(m.id, { mine: 'later' }); await settle(x)
+      expect(note('2026-03-07 0905 Sync.md')).toContain('later')
+      expect(statSync(file).mtimeMs).toBe(1000)
+      record(m.id, 'me', 'my voice, and more after resuming')
+      store.setNotes(m.id, { mine: 'latest' }); await settle(x)
+      expect(note('2026-03-07 0905 Sync - me.m4a')).toBe('my voice, and more after resuming')
+      expect(files().filter((f) => f.startsWith('.'))).toEqual([])
+    })
+
+    it('a new title moves the recording with its note', async () => {
+      const x = make(); x.start()
+      const m = add('Standup'); record(m.id, 'me', 'my voice'); await settle(x)
+      store.updateMeeting(m.id, { title: 'Daily' }); await settle(x)
+      expect(files()).toEqual(['2026-03-07 0905 Daily - me.m4a', '2026-03-07 0905 Daily.md'])
+      expect(note('2026-03-07 0905 Daily.md')).toContain('(2026-03-07%200905%20Daily%20-%20me.m4a)')
+    })
+
+    it('keeps the copy and its link after the recording is deleted in Yogurt, or the option is turned off', async () => {
+      const x = make(); x.start()
+      const m = add('Sync'); record(m.id, 'me', 'my voice'); await settle(x)
+      rmSync(join(recordings!, m.id), { recursive: true })
+      store.setNotes(m.id, { mine: 'later' }); await settle(x)
+      recordings = undefined
+      store.setNotes(m.id, { mine: 'latest' }); await settle(x)
+      expect(note('2026-03-07 0905 Sync - me.m4a')).toBe('my voice')
+      expect(note('2026-03-07 0905 Sync.md')).toContain('latest')
+      expect(note('2026-03-07 0905 Sync.md')).toContain('Recording: [You]')
+    })
+
+    it('never overwrites an audio file it did not write', async () => {
+      writeFileSync(join(folder, '2026-03-07 0905 Sync - me.m4a'), 'someone else’s song')
+      const x = make(); x.start()
+      const m = add('Sync'); record(m.id, 'me', 'my voice'); record(m.id, 'them', 'their voices'); await settle(x)
+      expect(note('2026-03-07 0905 Sync - me.m4a')).toBe('someone else’s song')
+      expect(note('2026-03-07 0905 Sync.md')).toContain('Recording: [Them](2026-03-07%200905%20Sync%20-%20them.m4a)\n')
+    })
+
+    it('saving earlier meetings adds recordings to notes already in the folder', async () => {
+      const m = add('One'); record(m.id, 'me', 'my voice')
+      const x = make(); x.start()
+      recordings = undefined
+      await x.saveEarlier()
+      expect(files()).toEqual(['2026-03-07 0905 One.md'])
+      recordings = join(root, 'meetings')
+      expect(await x.saveEarlier()).toEqual({ saved: 1, failed: false })
+      expect(files()).toEqual(['2026-03-07 0905 One - me.m4a', '2026-03-07 0905 One.md'])
+      expect(note('2026-03-07 0905 One.md')).toContain('Recording: [You]')
+    })
   })
 })

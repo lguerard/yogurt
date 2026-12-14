@@ -30,14 +30,14 @@ describe('Mac text', () => {
     'Connect the calendars on this Mac to see your upcoming meetings.',
     'Everything stays on your Mac.',
     'Its notes, transcript and recording are removed from this Mac for good.',
+    'Kept on this Mac, even after the meeting is deleted.',
     'Match my Mac',
     'No calendars found on this Mac.',
-    'Open Yogurt when your Mac starts',
     'Saved on this Mac',
     'This conversation is removed from this Mac for good. Your meetings stay as they are.',
-    'Uses the microphone your Mac is set to',
     'Yogurt needs a Mac with at least 8 GB of memory.',
     "Your Mac's sound",
+    'this Mac',
     '{count} meetings, with their notes, transcripts and recordings, are removed from this Mac for good.',
   ]
   it('uses Mac wording only for Mac-specific features', () => {
@@ -51,7 +51,7 @@ describe('Mac text', () => {
     for (const k of [
       'Everything stays on your computer.', 'Saved on this computer',
       'Yogurt stores your meetings, notes and audio on this computer.', 'Apps on this computer can read your meetings, notes, transcripts and recordings. If an app uses an online AI, what it reads goes to that AI.',
-      'Match Windows', 'Match my system', 'Open Yogurt when Windows starts', 'Open Yogurt when you log in',
+      'Match Windows', 'Match my system', 'Open at login',
       'Show Yogurt in the notification area', 'Show Yogurt in the tray', 'Show in File Explorer', 'Show in Files',
     ]) expect(keys).toContain(k)
   })

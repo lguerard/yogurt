@@ -13,6 +13,7 @@ extension S {
     static let savingRecording = String(localized: "Saving…")
     static let close = String(localized: "Close")
     static let liveTranscript = String(localized: "Transcript")
+    static let jumpToLatest = String(localized: "Jump to latest")
     static let listening = String(localized: "Listening…")
     static let transcriptWaiting = String(localized: "The transcript shows up here as people talk.")
     static let myNotesWhileRecording = String(localized: "Type notes as you go. Yogurt uses them to write better notes.")
@@ -40,6 +41,7 @@ extension S {
 
     // Home and the note, until the computer has it
     static let recordedHere = String(localized: "Recorded on this iPhone")
+    static let recordedOnWatch = String(localized: "Recorded on Apple Watch")
     static let waitingForComputer = String(localized: "waiting for your computer")
     static let writingNotes = String(localized: "Writing notes…")
     static let notesFromComputer = String(localized: "Notes will be written when your computer has it.")
