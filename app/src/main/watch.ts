@@ -1,5 +1,5 @@
 import type { Meeting } from './store'
-import { callAppName, callGone, decide, ended, windowGone, type Prompt, type Signals } from './detect'
+import { callAppName, callGone, decide, ended, windowGone, WINDOW_GONE_MS, type Prompt, type Signals } from './detect'
 import type { Reading } from './detectSignals'
 
 /** Everything the watcher needs from outside, so tests and fake mode can stand in */
@@ -24,8 +24,9 @@ export type WatchDeps = {
   autoStopOn?(): boolean
   /** how long the call must be gone (CALL_GONE_MS unless fake mode says) */
   graceMs?: number
-  /** the call names reader's view of the meeting's call window: null before a call window with people was seen */
-  callWindow?(meetingId: string): { goneMs: number } | null
+  /** the call names reader's view of the meeting's call window: null before a call window with people was seen; tab: a
+   * browser's call tab, which another tab in front hides as well */
+  callWindow?(meetingId: string): { goneMs: number; tab?: boolean } | null
   /** after a stop by the call window while the app still held the mic: `back` runs if that window shows the call again */
   lookForCall?(m: Meeting, back: () => void): void
 }
@@ -42,7 +43,7 @@ export class Watcher {
   private busy = false
   private enabled = true
   private generation = 0
-  private rec: { id: string; lastMic: number; snoozeUntil: number; /** the call app was on the mic during this recording */ seen: boolean; stopped: boolean; /** started without a call app (New note, the agenda): stopped by itself only once its call window is gone */ byHand: boolean; /** when the window-gone line last went to the log */ windowLogAt?: number } | null = null
+  private rec: { id: string; lastMic: number; snoozeUntil: number; /** the call app was on the mic during this recording */ seen: boolean; stopped: boolean; /** started without a call app (New note, the agenda): stopped by itself only once its call window is gone */ byHand: boolean; /** when the window-gone line last went to the log */ windowLogAt?: number; /** the app was off the mic at the last look */ offMic?: boolean; /** how long the window has been gone and the app off the mic at once */ bothMs?: number } | null = null
 
   /** call apps on the mic at the last look before recording: a recording started from the card belongs to that call */
   private idleMic = new Set<string>()
@@ -179,6 +180,9 @@ export class Watcher {
     const r = this.rec!
     if (r.stopped) return
     const onMic = !!m.app && s.micApps.some((a) => { const n = callAppName(a.bundleId, s.runningApps); return n && n === m.app })
+    // how often and how long the app lets go of the mic in a call that goes on, for the log
+    if (onMic && r.offMic && r.seen) console.info(`CALL mic-back meeting=${m.id} app=${m.app} off_ms=${now - r.lastMic}`)
+    r.offMic = !!m.app && !onMic
     if (onMic) r.seen = true
     // Without a bound call app there is no mic-loss evidence to ask about.
     const using = !m.app || onMic
@@ -187,22 +191,32 @@ export class Watcher {
     // A call window with people seen, then gone: the call ended, whatever the mic says (Zoom can keep it). That is no
     // pre-join screen letting go of the mic, so it ends a recording started by hand too.
     const win = m.app ? this.d.callWindow?.(m.id) ?? null : null
-    const goneMs = win?.goneMs ?? 0
+    // a Meet tab behind another tab is out of the reader's sight while its call goes on and the browser keeps the mic: a
+    // tab is gone only as long as the browser has been off the mic too, so a tab switch never stops or asks
+    const goneMs = win?.tab ? Math.min(win.goneMs, now - r.lastMic) : win?.goneMs ?? 0
     const mic = s.micApps.filter((a) => callAppName(a.bundleId, s.runningApps) === m.app).map((a) => a.bundleId).join(',') || 'none'
     if (goneMs > 0 && (r.windowLogAt === undefined || now - r.windowLogAt >= 10_000)) {
       // what the mic did after the window went away, so the next call that does not end shows why
       r.windowLogAt = now
       console.info(`CALL window-gone meeting=${m.id} app=${m.app} window_ms=${goneMs} on_mic=${onMic} mic=${mic} silent_ms=${silentMs}`)
     } else if (goneMs === 0) r.windowLogAt = undefined
+    // The window gone and the app off the mic at once, then one of them back while the recording goes on: that was no
+    // hang-up. How long both lasted (as the looks saw it) says whether a shorter wait would have cut the call off.
+    const bothMs = Math.min(goneMs, now - r.lastMic)
+    if (!bothMs && r.bothMs) console.info(`CALL went-on meeting=${m.id} app=${m.app} both_ms=${r.bothMs} on_mic=${onMic} window_ms=${goneMs}`)
+    r.bothMs = bothMs
     const byWindow = windowGone(goneMs)
+    // a window that looks gone while the app holds the mic and people still talk is no hang-up (a stalled reader read it
+    // gone mid-call, 12-03): that only asks. A call that ended goes quiet, and then the window ends it.
+    const hungUp = byWindow && !(onMic && silentMs < WINDOW_GONE_MS)
     const byMic = !r.byHand && callGone({ app: m.app, seen: r.seen, micIdleMs: now - r.lastMic, silentMs, graceMs: this.d.graceMs })
-    if ((byWindow || byMic) && this.d.autoStop && this.d.autoStopOn?.()) {
-      console.info(`CALL gone meeting=${m.id} app=${m.app} idle_ms=${now - r.lastMic} silent_ms=${silentMs} via=${byWindow ? 'window' : 'mic'} window_ms=${goneMs} mic=${mic}`)
+    if ((hungUp || byMic) && this.d.autoStop && this.d.autoStopOn?.()) {
+      console.info(`CALL gone meeting=${m.id} app=${m.app} idle_ms=${now - r.lastMic} silent_ms=${silentMs} via=${hungUp ? 'window' : 'mic'} window_ms=${goneMs} mic=${mic}`)
       r.stopped = true
       if (this.shown === 'stop') { this.shown = null; this.d.hide() }
       this.d.autoStop(m)
       // the app still on the mic: the window may only have looked gone, so watch a while for it to show the call again
-      if (byWindow && onMic && m.app) { const app = m.app; this.d.lookForCall?.(m, () => this.back.add(app)) }
+      if (hungUp && onMic && m.app) { const app = m.app; this.d.lookForCall?.(m, () => this.back.add(app)) }
       return
     }
     const over = byWindow || ended(now - r.lastMic, silentMs)

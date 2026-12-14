@@ -1,12 +1,9 @@
-import { GranolaPrompt } from '../components/GranolaImport'
 import { InlineError, ReadError } from '../components/InlineError'
-import { transcriptionLabel } from '../../../shared/transcription'
+import { meetingStatus } from '../../../shared/meetingStatus'
 import { LoadingContent } from '../components/LoadingContent'
 import { StartRecording } from '../components/StartRecording'
-import { Mic, Search, SidebarToggle, Check, Circle, FileText, Users } from '../components/Icons'
-import { createPortal } from 'react-dom'
-import { readAgendaOpen, saveAgendaOpen } from '../agenda'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
+import { Mic, Search, Check, Circle, FileText, Users } from '../components/Icons'
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import type { MeetingCard } from '../../../shared/types'
 import { useScrollMemory } from '../useScrollMemory'
 import { loadUpTo } from '../paging'
@@ -16,12 +13,12 @@ import { t } from '../../../shared/i18n'
 import { dayLabel, timeOf, useDay } from '../dates'
 import { useLanguage } from '../i18n'
 import { moveMeetingsToTrash, toasts } from '../components/TrashToast'
-import { readMeetingRows, useMeetingRowMotion } from '../meetingRowMotion'
+import { onMeetingPause, readMeetingRows, useMeetingRowMotion } from '../meetingRowMotion'
 import { MeetingRow } from '../components/MeetingRow'
 import { FolderChip } from '../components/FolderPicker'
-import { Agenda } from '../components/Agenda'
+import { FolderPill } from '../components/FolderAppearance'
 import { MEETING_DRAG } from '../folders'
-import { command, keys, onMac } from '../keys'
+import { command, keys } from '../keys'
 import { emptySelection, meetingSelection, meetingTargets, selectsMeeting } from '../meetingSelection'
 import { MeetingSelectionBar } from '../components/MeetingSelectionBar'
 import { peopleSummary, useMyName } from '../components/People'
@@ -29,52 +26,15 @@ import { peopleSummary, useMyName } from '../components/People'
 const PAGE = 40
 const loadedCounts = new Map<string, number>()
 
-/** The workspace, backed by the existing meeting and calendar bridge. */
-export function Home({ open, openSearch, openFolder, agendaJump, searching }: { open: (id: string) => void; openSearch: () => void; openFolder?: (id: string) => void; agendaJump?: { at: number }; searching?: boolean }) {
+/** The saved meetings list; the workspace owns the calendar beside it. */
+export function Home({ open, openSearch, openFolder, agendaJump, searching, onCalendarGone }: { open: (id: string) => void; openSearch: () => void; openFolder?: (id: string) => void; agendaJump?: { at: number }; searching?: boolean; onCalendarGone?: () => void }) {
   const past = usePastNotes()
   const day = useDay()
-  const recording = past.cards?.find((c) => c.state === 'recording')
-  const [calendarRevision, setCalendarRevision] = useState(0)
-  const start = async (eventId: string | null) => {
-    toasts.close('home-message')
-    const r = await window.yogurt.meetings.start(eventId).catch(() => ({ error: 'failed' as const }))
-    if (!('error' in r)) return
-    if (r.error === 'gone') setCalendarRevision((revision) => revision + 1)
-    toasts.add({ id: 'home-message', data: { testId: 'home-message' }, title: r.error === 'gone' ? t('That meeting is no longer on your calendar.') : t("Yogurt couldn't start the notes. Try again in a moment.") })
-  }
   const [emptyActions, setEmptyActions] = useState<HTMLDivElement | null>(null)
-  const calendar = window.yogurt.capabilities.calendar
-  const [agendaOpen, setAgendaOpen] = useState(readAgendaOpen)
   const [listReady, setListReady] = useState(false)
   useMeetingDateJump(agendaJump, past, listReady && !searching)
-  const [agendaMotion, setAgendaMotion] = useState(false)
-  const [toolbar, setToolbar] = useState<HTMLElement | null>(null)
-  const toggle = useRef<HTMLButtonElement>(null)
-  const panel = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => { setToolbar(document.getElementById('workspace-agenda-actions')) }, [])
-  useLayoutEffect(() => {
-    // An explicit Go to date opens this visit without changing the saved preference.
-    if (agendaJump) { setAgendaMotion(false); setAgendaOpen(true) }
-  }, [agendaJump])
-  useEffect(() => {
-    if (!agendaMotion) return
-    const timer = setTimeout(() => setAgendaMotion(false), 200)
-    return () => clearTimeout(timer)
-  }, [agendaOpen, agendaMotion])
-  const toggleAgenda = (pointer: boolean) => {
-    if (panel.current?.contains(document.activeElement)) toggle.current?.focus({ preventScroll: true })
-    setAgendaMotion(pointer && !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-    setAgendaOpen(!agendaOpen)
-    saveAgendaOpen(!agendaOpen)
-  }
-  const label = agendaOpen ? t('Hide Agenda') : t('Show Agenda')
-  return <div data-testid="home" className={calendar ? 'native-home' : 'native-home no-agenda'} data-agenda-open={calendar && agendaOpen} data-agenda-motion={agendaMotion}>
-    {calendar && toolbar && createPortal(<button ref={toggle} id="home-agenda-toggle" className="ghost-btn workspace-icon agenda-toggle no-drag"
-      aria-label={label} aria-expanded={agendaOpen} aria-controls="home-agenda" aria-keyshortcuts={onMac() ? 'Control+Meta+A' : 'Control+Shift+A'}
-      title={`${label} (${keys('⌃⌘A')})`} data-agenda-motion={agendaMotion} onClick={e => toggleAgenda(e.detail > 0)}>
-      <SidebarToggle className="flex-none -scale-x-100 rtl:scale-x-100" size={16} aria-hidden="true" />
-    </button>, toolbar)}
-    <StartRecording testId="new-note" emptyActions={emptyActions} onGone={() => setCalendarRevision(revision => revision + 1)} />
+  return <div data-testid="home" className="native-home">
+    <StartRecording testId="new-note" emptyActions={emptyActions} onGone={onCalendarGone} />
     <div className="native-library" ref={past.setRoot} tabIndex={-1}>
       <div className="library-page-heading justify-between">
         <h1>{t('Your meetings')}</h1>
@@ -82,7 +42,6 @@ export function Home({ open, openSearch, openFolder, agendaJump, searching }: { 
           <Search size={16} aria-hidden="true" />{t('Search meetings')}
         </button>
       </div>
-      {past.cards && !recording && <GranolaPrompt />}
       {past.failed && !!past.cards?.length && <InlineError testId="meetings-read-error" retry={past.retry} />}
       <LoadingContent pending={!past.cards && !past.failed} onReady={() => setListReady(true)}
         testId="meetings-loading" skeleton={<MeetingListLoading />} className="library-load">
@@ -94,14 +53,11 @@ export function Home({ open, openSearch, openFolder, agendaJump, searching }: { 
           </LibraryEmpty>}
       </LoadingContent>
     </div>
-    {calendar && <div ref={panel} id="home-agenda" className="home-agenda-panel" inert={!agendaOpen}>
-      {(agendaOpen || agendaMotion) && <Agenda revision={calendarRevision} recording={recording} onStart={start} onOpen={open} jumpTo={agendaJump} />}
-    </div>}
   </div>
 }
 
 export function LibraryEmpty({ testId, icon, title, description, retry, children }: {
-  testId: string; icon: ReactNode; title: string; description: string; retry?: () => void; children?: ReactNode
+  testId: string; icon: ReactNode; title: string; description: ReactNode; retry?: () => void; children?: ReactNode
 }) {
   if (retry) return <ReadError testId="meetings-read-error" retry={retry} className="library-empty" />
   return <section data-testid={testId} className="library-empty empty-state">
@@ -119,7 +75,7 @@ export function LibraryEmpty({ testId, icon, title, description, retry, children
  * reloads what is already shown (one query, however far down the person scrolled). folder: only its meetings (a
  * folder's page), which also follow every change to folders.
  */
-export function usePastNotes(folder?: string) {
+export function usePastNotes(folder?: string, enabled = true) {
   const [cards, setCards] = useState<MeetingCard[]>()
   const [more, setMore] = useState(false)
   const [failed, setFailed] = useState<'list' | 'page'>()
@@ -146,13 +102,16 @@ export function usePastNotes(folder?: string) {
     }).catch(() => { if (mine === seq.current) { loading.current = false; setFailed('list') } })
   }, [folder, animateRows])
   useEffect(() => {
+    if (!enabled) return
     reload()
     // notes being written change meetings often: one reload for a burst, and the list still follows a long one
     const changes = burst(reload, 150, 600)
     const off = window.yogurt.meetings.onChange(changes.changed)
     const offFolders = window.yogurt.folders.onChange(changes.changed)
-    return () => { off(); offFolders(); changes.stop(); seq.current++ }
-  }, [reload, folder])
+    const offPause = onMeetingPause((id, paused) => setCards(current => current?.map(card =>
+      card.id === id && card.state === 'recording' ? { ...card, paused: paused || undefined } : card)))
+    return () => { off(); offFolders(); offPause(); changes.stop(); seq.current++ }
+  }, [reload, folder, enabled])
 
   const next = useCallback(() => {
     if (loading.current || !cards?.length) return
@@ -210,7 +169,7 @@ export function PastNotes({ cards, day, more, sentinel, onOpen, openFolder, show
     try {
       const done = await moveMeetingsToTrash(ids, undefined, selected.includes(ids[0]))
       select({ type: 'remove', ids: done })
-      if (keyboard) {
+      if (keyboard && done.length) {
         const next = Array.from(list.current?.querySelectorAll<HTMLButtonElement>('.native-meeting-link') ?? []).find(row => !done.includes(row.dataset.meetingId!))
         const target = next ?? list.current?.closest<HTMLElement>('.native-library')
         target?.focus()
@@ -233,7 +192,7 @@ export function PastNotes({ cards, day, more, sentinel, onOpen, openFolder, show
   }}>
     {days.map((group) => <div className="native-meeting-day" key={group.key}>
       <h2 data-row-heading={loading ? undefined : group.key} data-testid={loading ? undefined : "past-day"}>{loading ? <span className="loading-bar" style={{ width: 48 }} /> : group.label}</h2>
-      <ul>{group.cards.map((meeting) => loading ? <li className="native-meeting-row" key={meeting.id}><PastCard c={meeting} onOpen={onOpen} me="" showFolders={showFolders} loading /></li> : <MeetingRow key={meeting.id} id={meeting.id} recording={meeting.state === 'recording'} selected={selected.includes(meeting.id)} targets={meetingTargets(selected, meeting.id)} memberships={memberships} busy={busy}
+      <ul>{group.cards.map((meeting) => loading ? <li className="native-meeting-row" key={meeting.id}><PastCard c={meeting} onOpen={onOpen} me="" showFolders={showFolders} loading /></li> : <MeetingRow key={meeting.id} id={meeting.id} recording={meeting.state === 'recording'} paused={!!meeting.paused} selected={selected.includes(meeting.id)} targets={meetingTargets(selected, meeting.id)} memberships={memberships} busy={busy}
         onSelect={() => select({ type: 'select', id: meeting.id, visible })} onTrash={ids => void trash(ids)}
         onClick={e => {
           if (selectsMeeting(selected.length, command(e), e.shiftKey)) {
@@ -248,16 +207,15 @@ export function PastNotes({ cards, day, more, sentinel, onOpen, openFolder, show
   </section>
 }
 
-/** when: in place of the time (the Trash shows the day); fixed: not dragged onto folders */
+/** when: a trailing label in place of time and duration; fixed: not dragged onto folders */
 export function PastCard({ c, onOpen, openFolder, openFolders, more, when, fixed, me, selected, dragIds, showFolders = true, loading = false }: { more?: ReactNode; selected?: boolean; dragIds?: string[]; loading?: boolean; c: MeetingCard; onOpen: (id: string) => void; openFolder?: (id: string) => void; openFolders?: (suggestedId: string) => void; when?: string; fixed?: boolean; me: string; showFolders?: boolean }) {
   const recording = c.state === 'recording'
+  const status = loading ? undefined : meetingStatus(c)
   const minutes = (c.state === 'done' || c.state === 'stopped') && c.endedAt != null
     ? Math.max(1, Math.round((c.durationMs ?? (c.endedAt - c.startedAt)) / 60_000)) : null
   const initials = c.attendees[0]?.name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => Array.from(part)[0]).join('').toLocaleUpperCase()
-  const filed = c.folders?.map(folder => <button className="meeting-folder-pill" data-testid={loading ? undefined : "past-note-folder"} data-folder-color={folder.color} data-opens={!!openFolder && !loading} title={folder.name} key={folder.id} disabled={loading}
-    onClick={e => { e.stopPropagation(); if (openFolder) openFolder(folder.id); else onOpen(c.id) }}>
-    <span className="meeting-folder-dot" aria-hidden="true" /><span className="meeting-folder-name">{loading ? <span className="loading-bar" style={{ width: 46 }} /> : folder.name}</span>
-  </button>)
+  const filed = c.folders?.map(folder => <FolderPill folder={folder} loading={loading} data-testid={loading ? undefined : "past-note-folder"} data-opens={!!openFolder && !loading} key={folder.id}
+    onClick={e => { e.stopPropagation(); if (openFolder) openFolder(folder.id); else onOpen(c.id) }} />)
   // dragged onto a folder in the sidebar, it goes into that folder
   return <div data-testid={loading ? undefined : "past-note"} className="native-meeting-card" draggable={!fixed && !loading} onDragStart={fixed ? undefined : (e) => {
     if ((e.target as HTMLElement).closest('.meeting-folders')) { e.preventDefault(); return }
@@ -276,10 +234,12 @@ export function PastCard({ c, onOpen, openFolder, openFolders, more, when, fixed
     <button data-meeting-id={c.id} disabled={loading} onClick={() => onOpen(c.id)} aria-pressed={selected} className="native-meeting-link">
     <span className="meeting-content">
     <span className={`meeting-identity ${recording ? 'recording' : ''}`} aria-hidden="true">{loading ? null : selected ? <Check size={16} data-testid="meeting-selected" /> : recording ? <Mic className="flex-none" size={16} /> : c.attendees.length > 1 ? <Users size={16} /> : initials || <FileText size={16} />}</span>
-    <span className="meeting-description"><strong>{loading ? <span className="loading-bar" style={{ width: c.title.length * 6, maxWidth: '85%' }} /> : c.title}</strong><span data-testid={loading ? undefined : "past-note-attendees"} title={c.attendees.map((p) => p.name).join(', ') || undefined}>{loading ? <span className="loading-bar" style={{ width: 110 }} /> : transcriptionLabel(c.transcriptionState) || (c.attendees.length ? peopleSummary(c.attendees, me) : t('Personal notes'))}</span>
+    <span className="meeting-description"><strong>{loading ? <span className="loading-bar" style={{ width: c.title.length * 6, maxWidth: '85%' }} /> : c.title}</strong><span data-testid={loading ? undefined : "past-note-attendees"} title={c.attendees.map((p) => p.name).join(', ') || undefined}>{loading ? <span className="loading-bar" style={{ width: 110 }} /> : c.attendees.length ? peopleSummary(c.attendees, me) : t('Personal notes')}</span>
     </span>
     </span>
-    <span className="meeting-meta row-swap-meta">{recording ? <span className="meeting-live"><Circle size={6} fill="currentColor" />{c.paused ? t('Paused') : t('Recording')}</span> : <><time>{loading ? <span className="loading-bar" style={{ width: 45 }} /> : when ?? timeOf(c.startedAt)}</time>{minutes != null && <small data-testid="past-note-duration">{loading ? <span className="loading-bar" style={{ width: 26 }} /> : t('{count} min', { count: minutes })}</small>}</>}</span>
+    <span className="meeting-meta row-swap-meta">{when && !loading ? <span className="whitespace-nowrap">{when}</span> : recording ? <span className="meeting-live-label"><span className="meeting-live" aria-hidden={!!c.paused}><Circle size={6} fill="currentColor" aria-hidden="true" />{t('Recording')}</span><span className="meeting-live" aria-hidden={!c.paused}><Circle size={6} fill="currentColor" aria-hidden="true" />{t('Paused')}</span></span> : status ? <span className="meeting-live" data-kind={status.kind}>
+      {status.kind === 'working' && !status.active && <Circle size={6} fill="currentColor" aria-hidden="true" />}<span className={status.active ? 'chat-step' : undefined}>{status.label}</span>
+    </span> : <><time>{loading ? <span className="loading-bar" style={{ width: 45 }} /> : timeOf(c.startedAt)}</time>{minutes != null && <small data-testid="past-note-duration">{loading ? <span className="loading-bar" style={{ width: 26 }} /> : t('{count} min', { count: minutes })}</small>}</>}</span>
     </button>
     {more}
     {showFolders && <div className="meeting-folders" data-testid={loading ? undefined : "past-note-folders"}>
@@ -296,5 +256,5 @@ export function MeetingListLoading({ grouped = true, showFolders = true }: { gro
     attendees: [], folders: n % 2 ? [{ id: 'loading-folder', name: '', color: 'violet', icon: 'folder', count: 0 }] : [],
   }))
   return grouped ? <PastNotes cards={cards} day="" more={false} sentinel={() => {}} onOpen={() => {}} showFolders={showFolders} loading />
-    : <ul>{cards.map(c => <li className="native-meeting-row trash-row" key={c.id}><PastCard c={c} onOpen={() => {}} me="" loading /></li>)}</ul>
+    : <ul>{cards.map(c => <li className="native-meeting-row trash-row" key={c.id}><PastCard c={c} onOpen={() => {}} me="" showFolders={showFolders} loading /></li>)}</ul>
 }

@@ -29,7 +29,7 @@ const DISK_HEADROOM_GB = 10
 
 // plain names only: no "..", no leading dot or slash. Nested parts allowed for model folders
 const SAFE_PART = /^(?!\.)[\w.-]+$/
-const SAFE_URL_NAME = /^[\w.-]+\.(gguf|bin)$/
+const SAFE_URL_NAME = /^[\w.-]+\.(gguf|bin|onnx)$/
 
 /** Throws on anything that could leave the models folder */
 export function safeRelPath(p: string): string {
@@ -38,7 +38,7 @@ export function safeRelPath(p: string): string {
   return p
 }
 
-/** Local file name for a model URL. Throws on anything that isn't a plain `.gguf` or `.bin` name. */
+/** Local file name for a model URL. Throws on anything that isn't a plain `.gguf`, `.bin` or `.onnx` name. */
 export function fileNameFor(url: string): string {
   const name = decodeURIComponent(new URL(url).pathname.split('/').pop() ?? '')
   if (!SAFE_URL_NAME.test(name) || name.startsWith('.')) throw new Error(`Unsafe model file name: ${name}`)
@@ -160,6 +160,13 @@ export async function ensureFile(opts: EnsureOpts, deps: DownloadDeps = realDeps
   const fileName = safeRelPath(opts.fileName ?? fileNameFor(opts.url))
   const path = join(opts.dir, fileName)
   if (isVerified(opts.dir, fileName, opts.sha256)) return path
+  // already here without its marker (put there by hand, or a marker lost): checked once, then kept. A blocked
+  // download (HTTP 403 behind a proxy) must not stop setup when the right file is in place (#233)
+  if (existsSync(path) && (await deps.hashFile(path)) === opts.sha256) {
+    opts.signal?.throwIfAborted()
+    writeFileSync(marker(opts.dir, fileName), opts.sha256)
+    return path
+  }
 
   const free = await deps.freeDiskGB(opts.dir)
   const need = opts.sizeGB - partialDownloadGB(opts.dir, fileName) + DISK_HEADROOM_GB - free
