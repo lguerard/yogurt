@@ -1,9 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { closeSync, constants, openSync, readFileSync, readSync, renameSync, writeFileSync } from 'node:fs'
-import { copyFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import { toMarkdownFile } from '../shared/exportNotes'
+import { slideHref, toMarkdownFile, type SlideLink } from '../shared/exportNotes'
 import { t } from '../shared/i18n'
 import type { Meeting, Notes, Segment, Store } from './store'
 
@@ -12,6 +12,7 @@ import type { Meeting, Notes, Segment, Store } from './store'
  * written again when it changes. One way only, so the database never sits in a synced folder. Changes are read from the
  * phone's change log (store.ts), so every write path counts. Files are never deleted: they are the person's copy.
  * When asked for, each side of the meeting's recording goes next to its file, as it was recorded, and is linked from it.
+ * The slides captured during the meeting always go in a folder next to its file, and show in its transcript.
  */
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -86,10 +87,13 @@ export function recordingLine(audio: AudioCopies): string {
   return links.length ? `${t('Recording')}: ${links.join(' · ')}` : ''
 }
 
+/** "<the note's name>_slides": the folder next to its note with the meeting's slides, as Export Markdown names it */
+export const slidesFolderName = (noteName: string): string => `${noteName.slice(0, -'.md'.length)}_slides`
+
 /** Export Markdown's file, with the meeting's id and its folders' names up front (Obsidian shows them as properties) and the person's own notes under the summary */
-export function exportMarkdown(m: Meeting, notes: Notes, segments: Segment[], credit: boolean, audio: AudioCopies = {}, folders: string[] = []): string {
+export function exportMarkdown(m: Meeting, notes: Notes, segments: Segment[], credit: boolean, audio: AudioCopies = {}, folders: string[] = [], slides: SlideLink[] = []): string {
   const summary = notes.enhanced != null
-  const body = toMarkdownFile(m, summary ? notes.enhanced! : notes.mine, segments, credit, summary ? notes.mine : '', recordingLine(audio))
+  const body = toMarkdownFile(m, summary ? notes.enhanced! : notes.mine, segments, credit, summary ? notes.mine : '', recordingLine(audio), slides)
   // quoted the JSON way, which YAML reads too: no name can end the front matter
   const inFolders = folders.length ? `folders:\n${folders.map((f) => `  - ${JSON.stringify(f)}\n`).join('')}` : ''
   return `---\nyogurt-id: ${m.id}\n${inFolders}---\n\n${body}`
@@ -111,7 +115,7 @@ export class Debounce {
   }
 }
 
-type Entry = { name: string; stem: string; hash: string; audio?: AudioCopies; folders?: string[] }
+type Entry = { name: string; stem: string; hash: string; audio?: AudioCopies; folders?: string[]; slides?: string }
 type Index = { folder?: string; cursor: number; files: Record<string, Entry> }
 export type AutoExportStatus = { failed: boolean }
 
@@ -130,6 +134,8 @@ export function createAutoExporter(d: {
   busy: (id: string) => boolean
   /** the meeting's finished recordings; none while recordings are not asked for */
   audio: (id: string) => Promise<Array<{ track: Track; path: string }>>
+  /** the meeting's slides, in the order shown: meeting time and the picture's file (main/slides.ts) */
+  slides?: (id: string) => Array<{ ms: number; path: string }>
   now?: () => number
   quietMs?: number
   maxWaitMs?: number
@@ -219,6 +225,29 @@ export function createAutoExporter(d: {
     return out
   }
 
+  /**
+   * The slides in "<the note's name>_slides" next to it, numbered in the order shown like Export Markdown's, each copied
+   * again only when its size changed. The folder moves with its note on a new title; nothing in it is ever deleted.
+   * folder: the folder's name, undefined when the meeting has no slides.
+   */
+  async function copySlides(dir: string, id: string, noteName: string, was?: string): Promise<{ folder?: string; links: SlideLink[] }> {
+    const slides = d.slides?.(id) ?? []
+    if (!slides.length) return { links: [] }
+    const folder = slidesFolderName(noteName), into = join(dir, folder)
+    const size = (file: string) => stat(file).then((s) => s.size, () => undefined)
+    if (was && was !== folder && (await size(into)) === undefined) await rename(join(dir, was), into).catch(() => {})
+    await mkdir(into, { recursive: true })
+    const links: SlideLink[] = []
+    for (const [i, s] of slides.entries()) {
+      const name = `slide-${String(i + 1).padStart(3, '0')}${extname(s.path) || '.jpg'}`
+      const bytes = await size(s.path)
+      if (bytes === undefined) continue
+      if ((await size(join(into, name))) !== bytes) await whole(join(into, name), (tmp) => copyFile(s.path, tmp, constants.COPYFILE_FICLONE))
+      links.push({ ms: s.ms, href: slideHref(folder, name) })
+    }
+    return { folder, links }
+  }
+
   /** false: not ready yet (or gone); throws when the folder can't be written */
   async function write(folder: string, id: string): Promise<boolean> {
     const m = d.store.meeting(id)
@@ -238,10 +267,11 @@ export function createAutoExporter(d: {
     if (basename(name) !== name) throw new Error('bad name')
     const file = join(folder, name)
     const audio = await copyAudio(folder, id, name, was?.audio)
+    const slides = await copySlides(folder, id, name, was?.slides)
     // the file of ours that is about to be replaced, so the properties the person added to it survive
     const before = was && owner(folder, was.name) === id ? readFileSync(join(folder, was.name), 'utf8') : ''
     const folders = d.store.foldersOf(id)
-    const text = exportMarkdown(m, d.store.notes(id), d.store.segments(id), d.credit(), audio, folders.map((f) => f.name))
+    const text = exportMarkdown(m, d.store.notes(id), d.store.segments(id), d.credit(), audio, folders.map((f) => f.name), slides.links)
     const hash = createHash('sha256').update(text).digest('hex')
     // the person's own properties are left out of the hash, so editing them never writes the file again
     if (was?.name === name && was.hash === hash && owner(folder, name) === id) return true
@@ -249,7 +279,7 @@ export function createAutoExporter(d: {
     if (was && was.name !== name && owner(folder, was.name) === id) await rename(join(folder, was.name), file).catch(() => {})
     const kept = before ? keepFrontMatter(before, text) : text
     await whole(file, (tmp) => writeFile(tmp, kept, 'utf8'))
-    index.files[id] = { name, stem, hash, audio, folders: folders.map((f) => f.id) }
+    index.files[id] = { name, stem, hash, audio, folders: folders.map((f) => f.id), ...(slides.folder ? { slides: slides.folder } : {}) }
     save()
     return true
   }

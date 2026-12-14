@@ -10,10 +10,11 @@ import type { AutoExportState } from '../shared/types'
  * panel (tests name it with YOGURT_AUTO_EXPORT_PATH); the window only says on, off, change, open or save earlier ones.
  */
 export function hookAutoExport(d: { settingsFile: string; indexFile: string; store: Parameters<typeof createAutoExporter>[0]['store']
-  window: () => BrowserWindow | undefined; credit: () => boolean; busy: (id: string) => boolean; audio: Parameters<typeof createAutoExporter>[0]['audio']; everyMs?: number }) {
+  window: () => BrowserWindow | undefined; credit: () => boolean; busy: (id: string) => boolean; audio: Parameters<typeof createAutoExporter>[0]['audio']
+  slides?: Parameters<typeof createAutoExporter>[0]['slides']; everyMs?: number }) {
   const settings = () => loadSettings(d.settingsFile)
   const send = (channel: string, payload: unknown) => { const w = d.window(); if (w && !w.isDestroyed()) w.webContents.send(channel, payload) }
-  const exporter = createAutoExporter({ store: d.store, indexFile: d.indexFile, credit: d.credit, busy: d.busy,
+  const exporter = createAutoExporter({ store: d.store, indexFile: d.indexFile, credit: d.credit, busy: d.busy, slides: d.slides,
     audio: async (id) => (settings().autoExportAudio ? d.audio(id) : []),
     folder: () => { const s = settings(); return s.autoExport && s.autoExportFolder ? s.autoExportFolder : undefined },
     status: () => send('auto-export:state', state()) })
