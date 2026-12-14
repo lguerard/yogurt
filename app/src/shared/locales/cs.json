@@ -1294,5 +1294,12 @@
   "Upcoming in {time}": "Za {time}",
   "Join {provider} meeting": "Připojit se ke schůzce přes {provider}",
   "Join {title}": "Připojit se k {title}",
-  "Join and record {title}": "Připojit se k {title} a nahrávat"
+  "Join and record {title}": "Připojit se k {title} a nahrávat",
+  "Tell voices apart on calls": "Rozlišovat hlasy i při hovorech",
+  "Also label the other side of a call by voice when the call app names no one.": "Označovat druhou stranu hovoru podle hlasu i tehdy, když aplikace pro hovory nikoho nejmenuje.",
+  "Remember voices": "Pamatovat si hlasy",
+  "Voices you name are kept on this computer and recognized in later meetings.": "Hlasy, které pojmenujete, se uloží v tomto počítači a poznají se v dalších schůzkách.",
+  "Forget": "Zapomenout",
+  "Forget all": "Zapomenout vše",
+  "Name this speaker": "Pojmenovat tohoto mluvčího"
 }

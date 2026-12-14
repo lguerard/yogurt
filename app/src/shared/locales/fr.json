@@ -1257,5 +1257,12 @@
   "Upcoming in {time}": "À venir dans {time}",
   "Join {provider} meeting": "Rejoindre la réunion {provider}",
   "Join {title}": "Rejoindre {title}",
-  "Join and record {title}": "Rejoindre {title} et enregistrer"
+  "Join and record {title}": "Rejoindre {title} et enregistrer",
+  "Tell voices apart on calls": "Distinguer les voix pendant les appels",
+  "Also label the other side of a call by voice when the call app names no one.": "Étiqueter aussi l’autre côté d’un appel d’après la voix quand l’application d’appel ne nomme personne.",
+  "Remember voices": "Se souvenir des voix",
+  "Voices you name are kept on this computer and recognized in later meetings.": "Les voix que vous nommez sont conservées sur cet ordinateur et reconnues lors des réunions suivantes.",
+  "Forget": "Oublier",
+  "Forget all": "Tout oublier",
+  "Name this speaker": "Nommer cet intervenant"
 }

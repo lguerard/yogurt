@@ -1161,5 +1161,12 @@
   "Upcoming in {time}": "Berikutnya dalam {time}",
   "Join {provider} meeting": "Gabung rapat {provider}",
   "Join {title}": "Gabung {title}",
-  "Join and record {title}": "Gabung {title} dan rekam"
+  "Join and record {title}": "Gabung {title} dan rekam",
+  "Tell voices apart on calls": "Bedakan suara juga dalam panggilan",
+  "Also label the other side of a call by voice when the call app names no one.": "Beri label juga pada pihak lain dalam panggilan berdasarkan suara saat aplikasi panggilan tidak menyebut nama siapa pun.",
+  "Remember voices": "Ingat suara",
+  "Voices you name are kept on this computer and recognized in later meetings.": "Suara yang Anda beri nama disimpan di komputer ini dan dikenali di rapat berikutnya.",
+  "Forget": "Lupakan",
+  "Forget all": "Lupakan semua",
+  "Name this speaker": "Beri nama pembicara ini"
 }

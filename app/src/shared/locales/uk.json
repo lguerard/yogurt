@@ -1289,5 +1289,12 @@
   "Upcoming in {time}": "Наступна через {time}",
   "Join {provider} meeting": "Приєднатися до зустрічі в {provider}",
   "Join {title}": "Приєднатися до {title}",
-  "Join and record {title}": "Приєднатися до {title} і записати"
+  "Join and record {title}": "Приєднатися до {title} і записати",
+  "Tell voices apart on calls": "Розрізняти голоси й у дзвінках",
+  "Also label the other side of a call by voice when the call app names no one.": "Позначати за голосом і співрозмовників у дзвінку, коли застосунок для дзвінків нікого не називає.",
+  "Remember voices": "Запам’ятовувати голоси",
+  "Voices you name are kept on this computer and recognized in later meetings.": "Голоси, яким ви даєте імена, зберігаються на цьому комп’ютері й розпізнаються на наступних зустрічах.",
+  "Forget": "Забути",
+  "Forget all": "Забути всі",
+  "Name this speaker": "Назвати цього мовця"
 }

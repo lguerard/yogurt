@@ -1239,5 +1239,12 @@
   "Upcoming in {time}": "Neste om {time}",
   "Join {provider} meeting": "Bli med i {provider}-møte",
   "Join {title}": "Bli med i {title}",
-  "Join and record {title}": "Bli med i {title} og ta opp"
+  "Join and record {title}": "Bli med i {title} og ta opp",
+  "Tell voices apart on calls": "Skill mellom stemmer i samtaler også",
+  "Also label the other side of a call by voice when the call app names no one.": "Merk også den andre siden av en samtale etter stemme når samtaleappen ikke navngir noen.",
+  "Remember voices": "Husk stemmer",
+  "Voices you name are kept on this computer and recognized in later meetings.": "Stemmer du gir navn, lagres på denne datamaskinen og gjenkjennes i senere møter.",
+  "Forget": "Glem",
+  "Forget all": "Glem alle",
+  "Name this speaker": "Gi denne personen navn"
 }

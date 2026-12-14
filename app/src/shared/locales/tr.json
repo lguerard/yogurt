@@ -1191,5 +1191,12 @@
   "Upcoming in {time}": "Sonraki toplantı {time} sonra",
   "Join {provider} meeting": "{provider} toplantısına katıl",
   "Join {title}": "{title} toplantısına katıl",
-  "Join and record {title}": "{title} toplantısına katıl ve kaydet"
+  "Join and record {title}": "{title} toplantısına katıl ve kaydet",
+  "Tell voices apart on calls": "Aramalarda da sesleri ayırt et",
+  "Also label the other side of a call by voice when the call app names no one.": "Arama uygulaması kimseyi adlandırmadığında aramanın diğer tarafını da sese göre etiketle.",
+  "Remember voices": "Sesleri hatırla",
+  "Voices you name are kept on this computer and recognized in later meetings.": "Adlandırdığınız sesler bu bilgisayarda saklanır ve sonraki toplantılarda tanınır.",
+  "Forget": "Unut",
+  "Forget all": "Tümünü unut",
+  "Name this speaker": "Bu konuşmacıyı adlandır"
 }

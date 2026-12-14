@@ -1197,5 +1197,12 @@
   "Upcoming in {time}": "পরবর্তী মিটিং {time} পরে",
   "Join {provider} meeting": "{provider} মিটিংয়ে যোগ দিন",
   "Join {title}": "{title}-এ যোগ দিন",
-  "Join and record {title}": "{title}-এ যোগ দিন ও রেকর্ড করুন"
+  "Join and record {title}": "{title}-এ যোগ দিন ও রেকর্ড করুন",
+  "Tell voices apart on calls": "কলেও কণ্ঠ আলাদা করুন",
+  "Also label the other side of a call by voice when the call app names no one.": "কল অ্যাপ কারও নাম না দিলে কলের অন্য পক্ষকেও কণ্ঠ দেখে চিহ্নিত করুন।",
+  "Remember voices": "কণ্ঠ মনে রাখুন",
+  "Voices you name are kept on this computer and recognized in later meetings.": "আপনি যে কণ্ঠের নাম দেন তা এই কম্পিউটারে রাখা হয় এবং পরের মিটিংগুলোতে চেনা হয়।",
+  "Forget": "ভুলে যান",
+  "Forget all": "সব ভুলে যান",
+  "Name this speaker": "এই বক্তার নাম দিন"
 }

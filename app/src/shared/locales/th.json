@@ -1161,5 +1161,12 @@
   "Upcoming in {time}": "การประชุมถัดไปใน {time}",
   "Join {provider} meeting": "เข้าร่วมการประชุม {provider}",
   "Join {title}": "เข้าร่วม {title}",
-  "Join and record {title}": "เข้าร่วม {title} และบันทึก"
+  "Join and record {title}": "เข้าร่วม {title} และบันทึก",
+  "Tell voices apart on calls": "แยกแยะเสียงในการโทรด้วย",
+  "Also label the other side of a call by voice when the call app names no one.": "ติดป้ายกำกับฝ่ายตรงข้ามในการโทรตามเสียงด้วย เมื่อแอปโทรไม่ได้ระบุชื่อใคร",
+  "Remember voices": "จดจำเสียง",
+  "Voices you name are kept on this computer and recognized in later meetings.": "เสียงที่คุณตั้งชื่อจะถูกเก็บไว้ในคอมพิวเตอร์เครื่องนี้และจดจำได้ในการประชุมครั้งต่อไป",
+  "Forget": "ลืม",
+  "Forget all": "ลืมทั้งหมด",
+  "Name this speaker": "ตั้งชื่อผู้พูดคนนี้"
 }

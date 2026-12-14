@@ -1242,5 +1242,12 @@
   "Upcoming in {time}": "Επόμενη σε {time}",
   "Join {provider} meeting": "Συμμετοχή στη σύσκεψη {provider}",
   "Join {title}": "Συμμετοχή στο {title}",
-  "Join and record {title}": "Συμμετοχή στο {title} και εγγραφή"
+  "Join and record {title}": "Συμμετοχή στο {title} και εγγραφή",
+  "Tell voices apart on calls": "Διάκριση φωνών και στις κλήσεις",
+  "Also label the other side of a call by voice when the call app names no one.": "Επισήμανση και της άλλης πλευράς μιας κλήσης με βάση τη φωνή, όταν η εφαρμογή κλήσεων δεν ονομάζει κανέναν.",
+  "Remember voices": "Απομνημόνευση φωνών",
+  "Voices you name are kept on this computer and recognized in later meetings.": "Οι φωνές που ονομάζετε φυλάσσονται σε αυτόν τον υπολογιστή και αναγνωρίζονται σε επόμενες συσκέψεις.",
+  "Forget": "Διαγραφή",
+  "Forget all": "Διαγραφή όλων",
+  "Name this speaker": "Ονομασία αυτού του ομιλητή"
 }

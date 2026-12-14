@@ -1242,5 +1242,12 @@
   "Upcoming in {time}": "Seuraava {time} kuluttua",
   "Join {provider} meeting": "Liity {provider}-kokoukseen",
   "Join {title}": "Liity kokoukseen {title}",
-  "Join and record {title}": "Liity kokoukseen {title} ja tallenna"
+  "Join and record {title}": "Liity kokoukseen {title} ja tallenna",
+  "Tell voices apart on calls": "Erota äänet myös puheluissa",
+  "Also label the other side of a call by voice when the call app names no one.": "Merkitse myös puhelun toinen osapuoli äänen perusteella, kun puhelusovellus ei nimeä ketään.",
+  "Remember voices": "Muista äänet",
+  "Voices you name are kept on this computer and recognized in later meetings.": "Nimeämäsi äänet tallennetaan tälle tietokoneelle ja tunnistetaan myöhemmissä kokouksissa.",
+  "Forget": "Unohda",
+  "Forget all": "Unohda kaikki",
+  "Name this speaker": "Nimeä tämä puhuja"
 }

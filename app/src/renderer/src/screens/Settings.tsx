@@ -30,6 +30,7 @@ import { rememberedScroll, useScrollMemory } from '../useScrollMemory'
 import { MicMenu } from '../components/MicMenu'
 import { SettingsToggle } from '../components/SettingsToggle'
 import { VoiceModelStatus } from '../components/VoiceModelStatus'
+import { RememberedVoices } from '../components/RememberedVoices'
 import { CalendarSettings } from '../components/CalendarSettings'
 import { PhoneSettings } from '../components/PhoneSettings'
 import { supportedKinds } from '../../../shared/platform'
@@ -424,6 +425,37 @@ export function Settings({ revision = 0, indexing = false, focus }: { revision?:
                   }, 'speakers-apart-retry')
                 }}><span className="settings-toggle-knob" /></SettingsToggle>
             </div>
+            {prefs?.tellSpeakersApart && <div className="settings-row" data-testid="settings-voices-on-calls">
+              <div className="settings-row-copy">
+                <SettingsLabel htmlFor="voices-on-calls" className="settings-label">{t('Tell voices apart on calls')}</SettingsLabel>
+                <SettingsInfo id="voices-on-calls-description">{t('Also label the other side of a call by voice when the call app names no one.')}</SettingsInfo>
+              </div>
+              <SettingsToggle id="voices-on-calls" data-testid="settings-voices-on-calls-toggle" role="switch" aria-checked={!!prefs?.voicesOnCalls} aria-describedby="voices-on-calls-description"
+                disabled={!prefs} className="settings-toggle" onClick={() => {
+                  if (!prefs) return
+                  const on = !prefs.voicesOnCalls
+                  return general.save(async () => {
+                    await window.yogurt.settings.setVoicesOnCalls(on)
+                    setPrefs(p => p && { ...p, voicesOnCalls: on })
+                  }, 'voices-on-calls-retry')
+                }}><span className="settings-toggle-knob" /></SettingsToggle>
+            </div>}
+            {prefs?.tellSpeakersApart && <div className="settings-row" data-testid="settings-remember-voices">
+              <div className="settings-row-copy">
+                <SettingsLabel htmlFor="remember-voices" className="settings-label">{t('Remember voices')}</SettingsLabel>
+                <SettingsInfo id="remember-voices-description">{t('Voices you name are kept on this computer and recognized in later meetings.')}</SettingsInfo>
+              </div>
+              <SettingsToggle id="remember-voices" data-testid="settings-remember-voices-toggle" role="switch" aria-checked={!!prefs?.rememberVoices} aria-describedby="remember-voices-description"
+                disabled={!prefs} className="settings-toggle" onClick={() => {
+                  if (!prefs) return
+                  const on = !prefs.rememberVoices
+                  return general.save(async () => {
+                    await window.yogurt.settings.setRememberVoices(on)
+                    setPrefs(p => p && { ...p, rememberVoices: on })
+                  }, 'remember-voices-retry')
+                }}><span className="settings-toggle-knob" /></SettingsToggle>
+            </div>}
+            {prefs && <RememberedVoices on={!!prefs.rememberVoices} />}
           </LoadingContent></div>
           <div className="settings-group">
             <SettingsDetailLink section="recording" detail="summary-options" label={t('Summary options')} description={t('Choose the notes model and copied-summary credit.')} value={null} />

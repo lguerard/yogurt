@@ -1314,5 +1314,12 @@
   "Upcoming in {time}": "القادم بعد {time}",
   "Join {provider} meeting": "الانضمام إلى اجتماع {provider}",
   "Join {title}": "الانضمام إلى {title}",
-  "Join and record {title}": "الانضمام إلى {title} والتسجيل"
+  "Join and record {title}": "الانضمام إلى {title} والتسجيل",
+  "Tell voices apart on calls": "التمييز بين الأصوات في المكالمات",
+  "Also label the other side of a call by voice when the call app names no one.": "وسم الطرف الآخر من المكالمة حسب الصوت أيضًا عندما لا يسمّي تطبيق المكالمة أحدًا.",
+  "Remember voices": "تذكّر الأصوات",
+  "Voices you name are kept on this computer and recognized in later meetings.": "تُحفظ الأصوات التي تسمّيها على هذا الكمبيوتر ويُتعرَّف عليها في الاجتماعات اللاحقة.",
+  "Forget": "انسَ",
+  "Forget all": "انسَ الكل",
+  "Name this speaker": "تسمية هذا المتحدث"
 }

@@ -1161,5 +1161,12 @@
   "Upcoming in {time}": "Sắp tới sau {time}",
   "Join {provider} meeting": "Tham gia cuộc họp {provider}",
   "Join {title}": "Tham gia {title}",
-  "Join and record {title}": "Tham gia {title} và ghi âm"
+  "Join and record {title}": "Tham gia {title} và ghi âm",
+  "Tell voices apart on calls": "Phân biệt giọng nói cả trong cuộc gọi",
+  "Also label the other side of a call by voice when the call app names no one.": "Gắn nhãn theo giọng cho cả phía bên kia của cuộc gọi khi ứng dụng gọi không nêu tên ai.",
+  "Remember voices": "Ghi nhớ giọng nói",
+  "Voices you name are kept on this computer and recognized in later meetings.": "Các giọng nói bạn đặt tên được lưu trên máy tính này và được nhận ra trong các cuộc họp sau.",
+  "Forget": "Quên",
+  "Forget all": "Quên tất cả",
+  "Name this speaker": "Đặt tên cho người nói này"
 }

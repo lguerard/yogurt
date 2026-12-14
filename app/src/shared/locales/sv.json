@@ -1239,5 +1239,12 @@
   "Upcoming in {time}": "Nästa om {time}",
   "Join {provider} meeting": "Anslut till {provider}-möte",
   "Join {title}": "Anslut till {title}",
-  "Join and record {title}": "Anslut till {title} och spela in"
+  "Join and record {title}": "Anslut till {title} och spela in",
+  "Tell voices apart on calls": "Skilj på röster i samtal också",
+  "Also label the other side of a call by voice when the call app names no one.": "Märk även den andra sidan av ett samtal efter röst när samtalsappen inte namnger någon.",
+  "Remember voices": "Kom ihåg röster",
+  "Voices you name are kept on this computer and recognized in later meetings.": "Röster som du namnger sparas på den här datorn och känns igen i senare möten.",
+  "Forget": "Glöm",
+  "Forget all": "Glöm alla",
+  "Name this speaker": "Namnge den här talaren"
 }

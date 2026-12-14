@@ -1251,5 +1251,12 @@
   "Upcoming in {time}": "הפגישה הבאה בעוד {time}",
   "Join {provider} meeting": "הצטרפות לפגישת {provider}",
   "Join {title}": "הצטרפות אל {title}",
-  "Join and record {title}": "הצטרפות אל {title} והקלטה"
+  "Join and record {title}": "הצטרפות אל {title} והקלטה",
+  "Tell voices apart on calls": "הבחנה בין קולות גם בשיחות",
+  "Also label the other side of a call by voice when the call app names no one.": "סימון גם של הצד השני בשיחה לפי הקול, כשאפליקציית השיחה לא מציינת שם של אף אחד.",
+  "Remember voices": "זכירת קולות",
+  "Voices you name are kept on this computer and recognized in later meetings.": "קולות שנתת להם שם נשמרים במחשב הזה ומזוהים בפגישות הבאות.",
+  "Forget": "לשכוח",
+  "Forget all": "לשכוח הכול",
+  "Name this speaker": "מתן שם לדובר הזה"
 }

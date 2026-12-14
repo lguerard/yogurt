@@ -1218,5 +1218,12 @@
   "Upcoming in {time}": "Susunod sa loob ng {time}",
   "Join {provider} meeting": "Sumali sa {provider} meeting",
   "Join {title}": "Sumali sa {title}",
-  "Join and record {title}": "Sumali sa {title} at mag-record"
+  "Join and record {title}": "Sumali sa {title} at mag-record",
+  "Tell voices apart on calls": "Kilalanin din ang mga boses sa mga tawag",
+  "Also label the other side of a call by voice when the call app names no one.": "Lagyan din ng label ayon sa boses ang kabilang panig ng tawag kapag walang pinangangalanan ang app ng tawag.",
+  "Remember voices": "Tandaan ang mga boses",
+  "Voices you name are kept on this computer and recognized in later meetings.": "Ang mga boses na pinangalanan mo ay itinatago sa computer na ito at nakikilala sa mga susunod na meeting.",
+  "Forget": "Kalimutan",
+  "Forget all": "Kalimutan lahat",
+  "Name this speaker": "Pangalanan ang nagsasalitang ito"
 }

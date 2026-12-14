@@ -1191,5 +1191,12 @@
   "Upcoming in {time}": "Következő {time} múlva",
   "Join {provider} meeting": "Csatlakozás a(z) {provider}-megbeszéléshez",
   "Join {title}": "Csatlakozás a(z) {title} megbeszéléshez",
-  "Join and record {title}": "Csatlakozás a(z) {title} megbeszéléshez és felvétel"
+  "Join and record {title}": "Csatlakozás a(z) {title} megbeszéléshez és felvétel",
+  "Tell voices apart on calls": "Hangok megkülönböztetése hívásokban is",
+  "Also label the other side of a call by voice when the call app names no one.": "A hívás másik oldalát is hang alapján jelöli, ha a hívásalkalmazás senkit sem nevez meg.",
+  "Remember voices": "Hangok megjegyzése",
+  "Voices you name are kept on this computer and recognized in later meetings.": "Az elnevezett hangokat ez a számítógép tárolja, és a későbbi megbeszéléseken felismeri.",
+  "Forget": "Elfelejtés",
+  "Forget all": "Az összes elfelejtése",
+  "Name this speaker": "Beszélő elnevezése"
 }
