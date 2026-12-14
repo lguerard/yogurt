@@ -5,6 +5,7 @@ import { spectral, type Level } from './cluster'
 import { helperDecode } from '../asr/backfill'
 import { voiceTurns, type Span, namedLines } from './run'
 import { sherpaEngine } from './sherpa'
+import type { VoicePrint } from './memory'
 
 /**
  * The voices of one recording, told apart in a utility process of its own: the models take a few minutes of CPU on a
@@ -23,7 +24,9 @@ export type EmbedRequest = { embed: true; embedding: string; clips: Array<[strin
 export type VoicesEvent =
   | { type: 'progress'; seconds: number }
   | { type: 'result'; turns: Array<{ startMs: number; endMs: number; voice: number }>; voices: number; short?: { byVoice: number; byNeighbour: number }; windows?: { embedded: number; known: number }
-      named?: Array<{ startMs: number; endMs: number; name: string; was: string | null }> }
+      named?: Array<{ startMs: number; endMs: number; name: string; was: string | null }>
+      /** what each voice sounds like (memory.ts): by voice number, or on a call asked with names, by name */
+      prints?: VoicePrint[]; namePrints?: Array<VoicePrint & { name: string }> }
   | { type: 'embedded'; windows: Array<[string, Float32Array]> }
   | { type: 'error'; message: string }
 
@@ -70,14 +73,14 @@ if (!isMainThread) {
       for (const [key, samples] of data.clips ?? []) if (!known.has(key)) known.set(key, engine.embed(samples))
       const audio = data.file.endsWith('.wav') ? wavStream(data.file) : helperDecode(data.helper, data.file)
       if (data.names) {
-        const { named, windows } = await namedLines(audio, data.spans.map((s, i) => ({ ...s, name: data.names![i] ?? null })), engine, seconds => send({ type: 'progress', seconds }), key => known.get(key))
-        send({ type: 'result', turns: [], voices: 0, named, windows })
+        const { named, windows, prints } = await namedLines(audio, data.spans.map((s, i) => ({ ...s, name: data.names![i] ?? null })), engine, seconds => send({ type: 'progress', seconds }), key => known.get(key))
+        send({ type: 'result', turns: [], voices: 0, named, windows, namePrints: prints })
         return
       }
       // a level whose thread can't be started or fails is worked out here instead, as before
       const level = (affinity: number[][], p: number) => inThread(affinity, p).catch(() => spectral(affinity, p))
-      const { turns, voices, short, windows } = await voiceTurns(audio, data.spans, engine, seconds => send({ type: 'progress', seconds }), key => known.get(key), level)
-      send({ type: 'result', turns, voices, short, windows })
+      const { turns, voices, short, windows, prints } = await voiceTurns(audio, data.spans, engine, seconds => send({ type: 'progress', seconds }), key => known.get(key), level)
+      send({ type: 'result', turns, voices, short, windows, prints })
     } catch (e) {
       send({ type: 'error', message: e instanceof Error ? e.message : String(e) })
     }
