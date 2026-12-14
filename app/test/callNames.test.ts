@@ -496,6 +496,19 @@ describe('hookCallNames', () => {
     for (const word of ['Dana', 'Laurent', 'deconvolution', 'Friday', 'quarter']) expect(logged).not.toContain(word)
   })
 
+  // Linux Zoom 7.2.1 as the host: a gallery marking every tile, each tile's first button "Mute" or "Unmute"
+  it('says in the log how often a Linux call said who was unmuted, in counts only, and keeps it for the voices', async () => {
+    const s = setup()
+    const tile = (name: string, mic: string): AxNode => ({ r: 'push button', t: `video item ${name} Active Speaker`, k: [{ r: 'label' }, { r: 'push button', t: mic }, { r: 'push button', t: 'More' }] })
+    const linux = (t: number, open: string[]): WatchLine => ({ t, app: 'zoom', windows: [{ title: 'Meeting', tree: { r: 'frame', t: 'Meeting', k: [{ r: 'panel', k: ['Ana Ruiz', 'Bo Park', 'Cy Dao'].map((n) => tile(n, open.includes(n) ? 'Mute' : 'Unmute')) }] } }] })
+    s.start(); s.audio(0, 1_000_100)
+    for (let t = 1_000_000; t < 1_010_000; t += 500) s.emit(linux(t, t < 1_005_000 ? ['Ana Ruiz'] : ['Ana Ruiz', 'Bo Park']))
+    s.stop(); s.transcribed(); await s.hook.finished(s.m.id)
+    expect(s.logs).toContain('call names: 20 of 20 readings said who was unmuted, at most 2 at once')
+    expect(s.store.recordingSpeakers(s.m.id).map((x) => x.unmuted)).toEqual([...Array(10).fill(['Ana Ruiz']), ...Array(10).fill(['Ana Ruiz', 'Bo Park'])])
+    for (const name of ['Ana', 'Bo Park', 'Cy Dao']) expect(s.logs.join('\n')).not.toContain(name)
+  })
+
   it('fills an email-only invitee, learns the name, and preserves summary membership and dismissal', async () => {
     const email = 'jquill@example.test', name = 'Jamie Quill'
     const s = setup({ attendees: [{ name: email, email }] })

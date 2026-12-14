@@ -122,6 +122,26 @@ export function zoomLinuxTile(name: string): { name: string; talking: boolean } 
   return person ? { name: person, talking } : null
 }
 
+// The Linux tile's own buttons (Zoom Workplace 7.2.1, from a real tree): the first one under "video item <name>" is
+// "Mute" on every tile of one call and "Unmute" on a tile of another. Taken as the host's action on that person's mic,
+// as Zoom's menus word it: "Mute" while they are unmuted, "Unmute" while they are muted. Not yet checked against a
+// call where it is known who was muted, hence the care: only the exact English words count; another language, two
+// different words, or no such button (presumably a call I do not host) says nothing either way, never muted.
+const LINUX_MUTE = new Map([['Mute', false], ['Unmute', true]])
+
+/** what a Linux tile's own Mute/Unmute button says of that person: muted true, unmuted false, null when it says nothing */
+export function zoomLinuxMuted(tile: AxNode): boolean | null {
+  const said = new Set<boolean>()
+  for (const k of tile.k ?? []) {
+    if (k.r !== 'push button') continue
+    for (const raw of [k.t, k.d]) {
+      const muted = raw == null ? undefined : LINUX_MUTE.get(raw.trim())
+      if (muted !== undefined) said.add(muted)
+    }
+  }
+  return said.size === 1 ? [...said][0] : null
+}
+
 /** the participants panel's waiting room and group rows (Zoom 7.2.5's cell identifiers) */
 const ZOOM_NOT_IN_CALL = /WAITINGLIST|_Group$/
 const zoomCaption = (n: AxNode) => n.r === 'caption' || /caption|transcript/i.test(n.i ?? '')
@@ -173,7 +193,7 @@ function zoomEntry(n: AxNode, up: AxNode[]): ZoomTranscriptEntry | null {
 function readZoom(windows: AxWindow[], myNames: string[] = []): CallReading {
   const speaking: string[] = [], participants: string[] = []
   const tiles: Array<{ name: string; talking: boolean; muted: boolean | null }> = []
-  const linuxTiles: Array<{ name: string; talking: boolean }> = []
+  const linuxTiles: Array<{ name: string; talking: boolean; muted: boolean | null }> = []
   const transcript = new Map<string, ZoomTranscriptEntry>()
   /** the Transcript panel's list is there, entries or not */
   let panel = false
@@ -196,7 +216,7 @@ function readZoom(windows: AxWindow[], myNames: string[] = []): CallReading {
       if (n.r === 'push button' || n.r === 'toggle button') {
         for (const raw of [n.t, n.d]) {
           const tile = raw ? zoomLinuxTile(raw) : null
-          if (tile) { participants.push(tile.name); linuxTiles.push(tile) }
+          if (tile) { participants.push(tile.name); linuxTiles.push({ ...tile, muted: zoomLinuxMuted(n) }) }
         }
       }
       // the floating window's "Talking: Name"; AT-SPI labels carry it as their name
@@ -250,8 +270,11 @@ function readZoom(windows: AxWindow[], myNames: string[] = []): CallReading {
     const open = others.filter((t) => t.muted === false)
     if (others.length >= 2 && others.every((t) => t.muted !== null) && open.length === 1) { speaking.push(open[0].name); byMute = true }
   }
-  const unmuted = uniq(tiles.filter((t) => t.muted === false).map((t) => t.name))
-  return { speaking: uniq(speaking), participants: uniq(participants), me, ...(byMute ? { byMute } : {}), ...(tiles.length ? { unmuted } : {}),
+  // Linux tiles say who is unmuted only to the host (zoomLinuxMuted): the reading says so only when some tile did, so
+  // a call I don't host reads as before. A tile with nothing to say is left out, like a Mac tile with no audio.
+  const linuxSaid = linuxTiles.some((t) => t.muted !== null)
+  const unmuted = uniq([...tiles, ...linuxTiles].filter((t) => t.muted === false).map((t) => t.name))
+  return { speaking: uniq(speaking), participants: uniq(participants), me, ...(byMute ? { byMute } : {}), ...(tiles.length || linuxSaid ? { unmuted } : {}),
     ...(panel || transcript.size ? { transcript: [...transcript.values()] } : {}) }
 }
 
