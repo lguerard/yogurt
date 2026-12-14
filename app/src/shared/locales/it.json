@@ -1268,5 +1268,12 @@
   "Slides from {name}": "Slide da {name}",
   "Stop capturing slides": "Interrompi acquisizione slide",
   "The screen or window is no longer available.": "Lo schermo o la finestra non è più disponibile.",
-  "Windows": "Finestre"
+  "Windows": "Finestre",
+  "Tell voices apart on calls": "Distingui le voci anche nelle chiamate",
+  "Also label the other side of a call by voice when the call app names no one.": "Etichetta per voce anche l’altro lato di una chiamata quando l’app di chiamata non nomina nessuno.",
+  "Remember voices": "Ricorda le voci",
+  "Voices you name are kept on this computer and recognized in later meetings.": "Le voci a cui dai un nome restano su questo computer e vengono riconosciute nelle riunioni successive.",
+  "Forget": "Dimentica",
+  "Forget all": "Dimentica tutte",
+  "Name this speaker": "Dai un nome a chi parla"
 }

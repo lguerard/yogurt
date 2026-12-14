@@ -1,7 +1,9 @@
 import type { Store } from '../store'
 import type { Queue } from '../notes/queue'
 import { inRoom, micBlank } from '../../shared/micVoice'
-import { LABEL, nameVoices, unnamed } from './assign'
+import { LABEL, nameVoices, unnamed, voiceOfLines } from './assign'
+import { sureCallVoices } from './calls'
+import { matchVoices, PRINT_MIN_MS, readMeetingPrints, renameMeetingPrint, writeMeetingPrints, type VoiceMemory, type VoicePrint } from './memory'
 import { namesByUnmuted, unmutedPoints } from './unmuted'
 import type { VoicesRequest } from './worker'
 
@@ -12,13 +14,17 @@ import type { VoicesRequest } from './worker'
  *
  * A room heard on one microphone (nothing from a call, shared/micVoice.ts inRoom) is what gets told apart, on the mic's
  * track: with two or more voices every one of them gets a number, the person's own too (nobody is guessed to be
- * "You"); with one voice the lines stay as they are. A call is never numbered: the mic is the person, the other side
- * is its own track, and the call app names people. The one use of voices there is carrying the names Zoom gives by who
- * is unmuted (unmuted.ts) to the rest of that voice's lines.
+ * "You"); with one voice the lines stay as they are. A call is not numbered unless Tell voices apart on calls is on:
+ * the mic is the person, the other side is its own track, and the call app names people. The one use of voices there
+ * is carrying the names Zoom gives by who is unmuted (unmuted.ts) to the rest of that voice's lines. With the setting on,
+ * the other side's voices are numbered when the call app named nobody, only those surely someone (calls.ts, #323).
+ *
+ * With Remember voices on, a voice that is clearly one the person named in an earlier meeting takes that name
+ * (memory.ts): after any name the call app gave, before a number. Naming a speaker (nameSpeaker) remembers their voice.
  *
  * Each pass is a job in the model queue (notes/queue.ts), so it never runs next to the notes model's work, and on a
  * small Mac never while a meeting records. Most of the listening is done while the meeting records (precompute.ts).
- * Nothing about a voice is kept once the pass is done.
+ * Nothing about a voice is kept once the pass is done, unless Remember voices is on.
  */
 
 /**
@@ -33,7 +39,9 @@ export const VOICES_WAIT_MS = 2 * 60_000
 
 type Told = { turns: Array<{ startMs: number; endMs: number; voice: number }>; voices: number; short?: { byVoice: number; byNeighbour: number }; windows?: { embedded: number; known: number }
   /** a call asked with names: the lines whose voice gives them another name */
-  named?: Array<{ startMs: number; endMs: number; name: string; was: string | null }> }
+  named?: Array<{ startMs: number; endMs: number; name: string; was: string | null }>
+  /** what each voice sounds like, by number (memory.ts); on a call asked with names, by name */
+  prints?: VoicePrint[]; namePrints?: Array<VoicePrint & { name: string }> }
 /** One recording's voices told apart (process.ts runs the worker); rejects when stopped through the signal */
 export type TellApart = (request: VoicesRequest, signal: AbortSignal) => Promise<Told>
 
@@ -66,6 +74,10 @@ export function hookVoices(p: {
   after?: (id: string) => void
   /** lines whose name stands whatever their voice says: the ones Zoom's own transcript named (callNames) */
   keep?: (id: string) => ReadonlySet<number>
+  /** Tell voices apart on calls is on: a call whose app named nobody has its other side numbered (calls.ts) */
+  onCalls?: () => boolean
+  /** Remember voices: on, the voices kept, and each meeting's folder (where what its voices sounded like is kept) */
+  memory?: { on: () => boolean; voices: Pick<VoiceMemory, 'all' | 'remember'>; dirOf: (id: string) => string }
   /** off: nothing runs (fake mode, unless a test asks for voices) */
   off?: boolean
   /** a test's stand-in for the model: no download, no worker; each line of the other side another voice, in turn,
@@ -88,7 +100,9 @@ export function hookVoices(p: {
     // an uploaded recording is one file with no call behind it (a voice memo of a room), kept on the other side's track:
     // it is numbered like a room (#328)
     const numbers = room || p.store.meeting(id)?.source === 'audio-file'
-    return { room, track, open: room ? micBlank : unnamed, fill, named, lines, numbers }
+    // a call, told apart only with the setting on, and then only its sure voices (calls.ts)
+    const calls = !numbers && p.onCalls?.() === true
+    return { room, track, open: room ? micBlank : unnamed, fill, named, lines, numbers, calls }
   }
   /** the name the call app gave a line; none for a line with no name, or a number from an older pass */
   const given = (speaker: string | null) => (unnamed(speaker) || LABEL.test(speaker!) ? null : speaker)
@@ -113,7 +127,30 @@ export function hookVoices(p: {
     if (learns(id)) return true
     const side = sideOf(id)
     if (side.named || !side.lines.some(s => side.open(s.speaker))) return false
-    return side.numbers || unmuted(id).some(u => u.open?.length)
+    return side.numbers || side.calls || unmuted(id).some(u => u.open?.length)
+  }
+  const remembering = () => !!p.memory?.on()
+  const mine = (name: string) => (p.myNames?.() ?? []).some(n => n && n.toLocaleLowerCase() === name.toLocaleLowerCase())
+  /**
+   * What each voice of the meeting sounded like, kept under the name most of its lines have now (or '' for the one
+   * voice left with none, Them on a call), so naming a speaker later can remember the voice (nameSpeaker)
+   */
+  const keepPrints = (id: string, lines: Array<{ id: number; startMs: number; endMs: number; speaker: string | null }>, turns: Array<{ startMs: number; endMs: number; voice: number }>, prints: ReadonlyMap<number, VoicePrint>, open: (s: string | null) => boolean) => {
+    if (!remembering() || !prints.size) return
+    const voiceOf = voiceOfLines(lines, turns), out = new Map<string, VoicePrint>(), blank: number[] = []
+    for (const [v, print] of prints) {
+      if (print.ms < PRINT_MIN_MS) continue
+      const said = new Map<string, number>()
+      let n = 0
+      for (const l of lines) if (voiceOf.get(l.id) === v) { n++; const k = open(l.speaker) ? '' : l.speaker!; said.set(k, (said.get(k) ?? 0) + 1) }
+      const [top] = [...said].sort((a, b) => b[1] - a[1])
+      if (!top || top[1] / n < 0.6 || out.has(top[0])) continue
+      if (top[0] === '') blank.push(v)
+      out.set(top[0], print)
+    }
+    // two voices both left with no name: which one "Them" is can't be told
+    if (blank.length > 1) out.delete('')
+    writeMeetingPrints(p.memory!.dirOf(id), out)
   }
 
   const pass = async (id: string, signal: AbortSignal) => {
@@ -146,23 +183,39 @@ export function hookVoices(p: {
       }
       p.passed?.add(id, VOICES_VERSION)
       p.early?.done(id)
+      // the call app's names whose voice agreed with them clearly (learned.ts namePrints) are remembered
+      let kept = 0
+      if (remembering() && told.namePrints?.length) {
+        const sure = told.namePrints.filter(n => !mine(n.name) && n.ms >= PRINT_MIN_MS)
+        for (const n of sure) if (p.memory!.voices.remember(n.name, n)) kept++
+        writeMeetingPrints(p.memory!.dirOf(id), new Map(sure.map(n => [n.name, n])))
+      }
       const filled = named.filter(n => n.filled).length, total = (told.windows?.embedded ?? 0) + (told.windows?.known ?? 0)
       // counts only: main.log is pasted into public issues
-      log(`voices: a call's names checked against its voices in ${Math.round((Date.now() - started) / 1000)} s: ${named.length - filled} of ${now.length} lines given another name, ${filled} with no name given one${told.windows ? `; ${told.windows.known} of ${total} windows were listened to while the meeting was recorded` : ''}`)
+      log(`voices: a call's names checked against its voices in ${Math.round((Date.now() - started) / 1000)} s: ${named.length - filled} of ${now.length} lines given another name, ${filled} with no name given one${kept ? `; ${kept} voices remembered from the call app's names` : ''}${told.windows ? `; ${told.windows.known} of ${total} windows were listened to while the meeting was recorded` : ''}`)
       return
     }
     // every line of that side, named or not: names already there carry over to the rest of their voice
     const spans = sideOf(id).lines.map(s => ({ startMs: s.startMs, endMs: s.endMs }))
     const pre = p.early?.ready(id, track, spans)
-    const { turns, voices, short, windows } = p.fake ? await fakeVoices(spans) : await p.tellApart({ file, helper: p.helper(), embedding, spans, ...(pre ? { known: pre.known, clips: pre.clips } : {}) }, signal)
+    const told = p.fake ? await fakeVoices(spans) : await p.tellApart({ file, helper: p.helper(), embedding, spans, ...(pre ? { known: pre.known, clips: pre.clips } : {}) }, signal)
+    const { short, windows } = told
+    let { turns, voices } = told
     // stopped for a recording: the queue runs it again from the start afterwards
     signal.throwIfAborted()
     // read again: the call app's names may have come while this ran, and they stand
     const now = sideOf(id), lines = now.lines
     if (p.store.meeting(id)?.state === 'recording' || now.track !== track || now.named) return
+    // on a call told apart by the setting, only voices surely someone are numbered, and only two or more (calls.ts, #323)
+    let prints = new Map((told.prints ?? []).map((print, v) => [v, print] as const)), sure: ReturnType<typeof sureCallVoices> | undefined
+    if (now.calls) { sure = sureCallVoices(turns, told.prints); turns = sure.turns; voices = sure.voices; prints = sure.prints }
     // on a call, who the app showed unmuted names voices it never marked talking (#230)
     const known = room ? undefined : namesByUnmuted(turns, unmuted(id))
-    const named = nameVoices(lines, turns, voices, { open: now.open, fill: now.fill, known, numbers: now.numbers })
+    // voices the person named in earlier meetings; on a call never one of the person's own names (they are the mic)
+    const remembered = remembering() ? matchVoices(prints, p.memory!.voices.all(), { skip: name => !room && mine(name) }) : undefined
+    // never a line Zoom's own transcript named
+    const keep = p.keep?.(id)
+    const named = nameVoices(lines, turns, voices, { open: now.open, fill: now.fill, known, remembered, numbers: now.numbers || (now.calls && voices >= 2) }).filter(n => !keep?.has(n.id))
     if (named.length) {
       p.store.setSegmentSpeakers(named)
       for (const name of new Set(named.map(n => n.speaker))) p.store.speakerOrder(id, name)
@@ -171,8 +224,10 @@ export function hookVoices(p: {
     // counts only: main.log is pasted into public issues
     p.passed?.add(id, VOICES_VERSION)
     p.early?.done(id)
+    keepPrints(id, sideOf(id).lines, turns, prints, now.open)
     const total = (windows?.embedded ?? 0) + (windows?.known ?? 0)
-    log(`voices: ${voices} told apart in ${Math.round((Date.now() - started) / 1000)} s, ${named.length} of ${lines.length} lines of ${room ? 'the microphone (a room)' : 'the other side'} named${short && voices >= 2 ? `; short lines: ${short.byVoice} by their own voice, ${short.byNeighbour} by the line next to them` : ''}${now.fill ? ' (told apart before: only lines with no name were filled in)' : ''}${pre && total ? `; ${pre.early} of ${total} windows were listened to while the meeting was recorded, ${windows?.embedded ?? 0} read from the recording now` : ''}`)
+    const recognised = remembered ? new Set(named.filter(n => [...remembered.values()].includes(n.speaker)).map(n => n.speaker)).size : 0
+    log(`voices: ${voices} told apart in ${Math.round((Date.now() - started) / 1000)} s, ${named.length} of ${lines.length} lines of ${room ? 'the microphone (a room)' : 'the other side'} named${short && voices >= 2 ? `; short lines: ${short.byVoice} by their own voice, ${short.byNeighbour} by the line next to them` : ''}${sure ? `; a call: ${sure.unsure} voices too unsure to number, ${sure.joined} joined as one${voices < 2 ? ', none numbered' : ''}` : ''}${remembered ? `; ${recognised} recognised from ${p.memory!.voices.all().length} remembered voices` : ''}${now.fill ? ' (told apart before: only lines with no name were filled in)' : ''}${pre && total ? `; ${pre.early} of ${total} windows were listened to while the meeting was recorded, ${windows?.embedded ?? 0} read from the recording now` : ''}`)
   }
 
   /** tells the voices of a finished meeting apart (once at a time); resolves when its lines have their names, or it gave up. Never rejects */
@@ -204,7 +259,9 @@ export function hookVoices(p: {
       const m = p.store.meeting(id)
       // a call's names are checked against its voices when the call ends, never later by itself: a meeting from
       // before keeps the names it has
-      if (!m || m.state === 'recording' || !due(id) || learns(id) || !p.trackFile(id, sideOf(id).track)) continue
+      // nor is a call numbered later only because Tell voices apart on calls was turned on afterwards
+      const late = sideOf(id).calls && !unmuted(id).some(u => u.open?.length)
+      if (!m || m.state === 'recording' || !due(id) || learns(id) || late || !p.trackFile(id, sideOf(id).track)) continue
       log(p.passed.version(id) === undefined ? 'voices: a meeting recorded earlier is told apart now' : 'voices: a meeting told apart by an older grouping is done again')
       void run(id, true)
     }
@@ -224,6 +281,31 @@ export function hookVoices(p: {
       clearTimeout(timer)
       if (late) { log('voices: the summary goes first, the voices are told apart after it'); p.queue.later(id, 'voices') }
     },
+    /**
+     * The person names a speaker of a finished meeting: every line with that name (from: null is Them, the other
+     * side's lines with no name) takes the new one. With Remember voices on, the voice is remembered when what it sounded
+     * like was kept for this meeting (keepPrints). Returns how many lines changed.
+     */
+    nameSpeaker(id: string, from: string | null, to: string): { lines: number; remembered: boolean } {
+      const m = p.store.meeting(id)
+      const name = to.trim()
+      if (!m || m.state === 'recording' || !name || name === from) return { lines: 0, remembered: false }
+      const lines = p.store.segments(id).filter(s => (from === null ? s.track === 'them' && s.speaker === null : s.speaker === from))
+      if (!lines.length) return { lines: 0, remembered: false }
+      p.store.setSegmentSpeakers(lines.map(l => ({ id: l.id, speaker: name })))
+      p.store.speakerOrder(id, name)
+      let remembered = false
+      if (p.memory) {
+        const print = renameMeetingPrint(p.memory.dirOf(id), from ?? '', name)
+        if (print && remembering() && !(m.app && mine(name) && lines.some(l => l.track === 'them'))) remembered = p.memory.voices.remember(name, print)
+      }
+      // counts only: main.log is pasted into public issues
+      log(`voices: a speaker was named by hand: ${lines.length} lines${remembered ? ', voice remembered' : ''}`)
+      p.changed(id)
+      return { lines: lines.length, remembered }
+    },
+    /** what each voice of a meeting sounded like, by its name there (tests) */
+    prints: (id: string) => (p.memory ? readMeetingPrints(p.memory.dirOf(id)) : new Map<string, VoicePrint>()),
     /** resolves once no pass is waiting or running for the meeting: its recording is needed until then */
     settled: (id: string): Promise<void> => runs.get(id) ?? Promise.resolve(),
   }

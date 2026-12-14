@@ -58,3 +58,20 @@ export function learnNames(lines: HeardLine[]): Array<string | null> {
     return scores[order[0]] - scores[order[1]] >= MARGIN ? people[order[0]] : l.name
   })
 }
+
+/**
+ * What each person the call app named sounds like, for remembering voices (memory.ts): only where the app and the
+ * voices agree (lines long enough to be examples whose name the voices kept), with at least as much speech as it takes
+ * to learn a voice here. Raw windows, not centred on the call, so the print can be held against another meeting's.
+ */
+export function namePrints(lines: HeardLine[], names: Array<string | null>): Array<{ name: string; emb: number[]; ms: number }> {
+  const by = new Map<string, { sum: Float64Array; n: number; ms: number }>()
+  lines.forEach((l, i) => {
+    if (!l.name || names[i] !== l.name || l.endMs - l.startMs < EXAMPLE_MS || !l.embs.length) return
+    const b = by.get(l.name) ?? { sum: new Float64Array(l.embs[0].length), n: 0, ms: 0 }
+    for (const e of l.embs) { const u = unit(Float64Array.from(e)); for (let k = 0; k < u.length; k++) b.sum[k] += u[k]; b.n++ }
+    b.ms += l.endMs - l.startMs
+    by.set(l.name, b)
+  })
+  return [...by].filter(([, b]) => b.n >= MIN_EXAMPLES).map(([name, b]) => ({ name, emb: Array.from(unit(b.sum)), ms: b.ms }))
+}

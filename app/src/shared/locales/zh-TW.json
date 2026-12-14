@@ -1172,5 +1172,12 @@
   "Slides from {name}": "來自 {name} 的投影片",
   "Stop capturing slides": "停止擷取投影片",
   "The screen or window is no longer available.": "該螢幕或視窗已無法使用。",
-  "Windows": "視窗"
+  "Windows": "視窗",
+  "Tell voices apart on calls": "通話中也區分聲音",
+  "Also label the other side of a call by voice when the call app names no one.": "通話 App 沒有顯示任何人的名字時，也依聲音標示通話對方。",
+  "Remember voices": "記住聲音",
+  "Voices you name are kept on this computer and recognized in later meetings.": "你命名的聲音會保存在這台電腦上，並在之後的會議中被認出。",
+  "Forget": "忘記",
+  "Forget all": "全部忘記",
+  "Name this speaker": "為這位發言者命名"
 }

@@ -1223,5 +1223,12 @@
   "Slides from {name}": "{name} से स्लाइड",
   "Stop capturing slides": "स्लाइड कैप्चर करना बंद करें",
   "The screen or window is no longer available.": "स्क्रीन या विंडो अब उपलब्ध नहीं है।",
-  "Windows": "विंडो"
+  "Windows": "विंडो",
+  "Tell voices apart on calls": "कॉल में भी आवाज़ें अलग पहचानें",
+  "Also label the other side of a call by voice when the call app names no one.": "जब कॉल ऐप किसी का नाम न बताए, तब कॉल के दूसरी ओर के लोगों को भी आवाज़ से लेबल करें।",
+  "Remember voices": "आवाज़ें याद रखें",
+  "Voices you name are kept on this computer and recognized in later meetings.": "जिन आवाज़ों को आप नाम देते हैं, वे इसी कंप्यूटर पर रखी जाती हैं और बाद की मीटिंग में पहचानी जाती हैं।",
+  "Forget": "भूल जाएँ",
+  "Forget all": "सब भूल जाएँ",
+  "Name this speaker": "इस वक्ता को नाम दें"
 }

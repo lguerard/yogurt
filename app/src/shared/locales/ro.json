@@ -1276,5 +1276,12 @@
   "Slides from {name}": "Diapozitive din {name}",
   "Stop capturing slides": "Opriți capturarea diapozitivelor",
   "The screen or window is no longer available.": "Ecranul sau fereastra nu mai este disponibilă.",
-  "Windows": "Ferestre"
+  "Windows": "Ferestre",
+  "Tell voices apart on calls": "Deosebește vocile și în apeluri",
+  "Also label the other side of a call by voice when the call app names no one.": "Etichetează după voce și cealaltă parte a unui apel când aplicația de apel nu numește pe nimeni.",
+  "Remember voices": "Ține minte vocile",
+  "Voices you name are kept on this computer and recognized in later meetings.": "Vocile cărora le dai un nume sunt păstrate pe acest computer și recunoscute în ședințele următoare.",
+  "Forget": "Uită",
+  "Forget all": "Uită tot",
+  "Name this speaker": "Denumește acest vorbitor"
 }

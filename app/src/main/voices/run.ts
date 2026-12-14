@@ -1,6 +1,7 @@
 import { clusterVoices, clusterVoicesWith, type Level } from './cluster'
 import { foldSmall } from './floor'
-import { learnNames, type HeardLine } from './learned'
+import { learnNames, namePrints, type HeardLine } from './learned'
+import type { VoicePrint } from './memory'
 
 /**
  * Telling the voices of a recording apart, on its own audio: what each stretch of speech sounds like (NVIDIA TitaNet,
@@ -151,10 +152,12 @@ export async function namedLines(audio: AsyncIterable<Float32Array>, spans: Arra
   ]
   const names = learnNames(lines)
   const named = lines.flatMap((l, i) => (names[i] && names[i] !== l.name ? [{ startMs: l.startMs, endMs: l.endMs, name: names[i]!, was: l.name }] : []))
-  return { named, windows: { embedded, known: reused } }
+  return { named, windows: { embedded, known: reused }, prints: namePrints(lines, names) }
 }
 
-export async function voiceTurns(audio: AsyncIterable<Float32Array>, spans: Span[], engine: Engine, onProgress?: (seconds: number) => void, known?: (key: string) => Float32Array | undefined, level?: (affinity: number[][], p: number) => Promise<Level>): Promise<{ turns: VoiceTurn[]; voices: number; /** short lines given a voice afterwards: by their own audio, or by the line next to them */ short?: { byVoice: number; byNeighbour: number }; /** windows listened to now, and ones known from earlier */ windows?: { embedded: number; known: number } }> {
+export async function voiceTurns(audio: AsyncIterable<Float32Array>, spans: Span[], engine: Engine, onProgress?: (seconds: number) => void, known?: (key: string) => Float32Array | undefined, level?: (affinity: number[][], p: number) => Promise<Level>): Promise<{ turns: VoiceTurn[]; voices: number; /** short lines given a voice afterwards: by their own audio, or by the line next to them */ short?: { byVoice: number; byNeighbour: number }; /** windows listened to now, and ones known from earlier */ windows?: { embedded: number; known: number }
+  /** what each voice sounds like, by its number (memory.ts): the average of its lines' raw windows, and how long it spoke */
+  prints?: VoicePrint[] }> {
   const { sorted, brief, windows, embedded, reused } = await listen(audio, spans, engine, onProgress, known)
   if (!windows.length) return { turns: [], voices: 0 }
 
@@ -180,5 +183,9 @@ export async function voiceTurns(audio: AsyncIterable<Float32Array>, spans: Span
     return sum
   })
   const placed = placeShort(brief, turns, centres)
-  return { turns: [...turns, ...placed.turns].sort((a, b) => a.startMs - b.startMs), voices: folded.count, short: { byVoice: placed.byVoice, byNeighbour: placed.byNeighbour }, windows: { embedded, known: reused } }
+  const prints = centres.map((c, v) => {
+    const n = Math.hypot(...c) || 1
+    return { emb: Array.from(c, x => x / n), ms: heard.reduce((ms, span, i) => ms + (folded.voices[i] === v ? sorted[span].endMs - sorted[span].startMs : 0), 0) }
+  })
+  return { turns: [...turns, ...placed.turns].sort((a, b) => a.startMs - b.startMs), voices: folded.count, short: { byVoice: placed.byVoice, byNeighbour: placed.byNeighbour }, windows: { embedded, known: reused }, prints }
 }

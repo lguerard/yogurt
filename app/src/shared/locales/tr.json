@@ -1202,5 +1202,12 @@
   "Slides from {name}": "{name} slaytları",
   "Stop capturing slides": "Slayt yakalamayı durdur",
   "The screen or window is no longer available.": "Ekran veya pencere artık kullanılamıyor.",
-  "Windows": "Pencereler"
+  "Windows": "Pencereler",
+  "Tell voices apart on calls": "Aramalarda da sesleri ayırt et",
+  "Also label the other side of a call by voice when the call app names no one.": "Arama uygulaması kimseyi adlandırmadığında aramanın diğer tarafını da sese göre etiketle.",
+  "Remember voices": "Sesleri hatırla",
+  "Voices you name are kept on this computer and recognized in later meetings.": "Adlandırdığınız sesler bu bilgisayarda saklanır ve sonraki toplantılarda tanınır.",
+  "Forget": "Unut",
+  "Forget all": "Tümünü unut",
+  "Name this speaker": "Bu konuşmacıyı adlandır"
 }

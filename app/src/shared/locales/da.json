@@ -1247,5 +1247,12 @@
   "Slides from {name}": "Slides fra {name}",
   "Stop capturing slides": "Stop med at gemme slides",
   "The screen or window is no longer available.": "Skærmen eller vinduet er ikke længere tilgængeligt.",
-  "Windows": "Vinduer"
+  "Windows": "Vinduer",
+  "Tell voices apart on calls": "Skeln mellem stemmer i opkald",
+  "Also label the other side of a call by voice when the call app names no one.": "Mærk også den anden side af et opkald efter stemme, når opkaldsappen ikke navngiver nogen.",
+  "Remember voices": "Husk stemmer",
+  "Voices you name are kept on this computer and recognized in later meetings.": "Stemmer, du navngiver, gemmes på denne computer og genkendes i senere møder.",
+  "Forget": "Glem",
+  "Forget all": "Glem alle",
+  "Name this speaker": "Navngiv denne taler"
 }

@@ -1172,5 +1172,12 @@
   "Slides from {name}": "Slaid daripada {name}",
   "Stop capturing slides": "Berhenti menangkap slaid",
   "The screen or window is no longer available.": "Skrin atau tetingkap tidak lagi tersedia.",
-  "Windows": "Tetingkap"
+  "Windows": "Tetingkap",
+  "Tell voices apart on calls": "Bezakan suara dalam panggilan juga",
+  "Also label the other side of a call by voice when the call app names no one.": "Labelkan juga pihak lain dalam panggilan mengikut suara apabila apl panggilan tidak menamakan sesiapa.",
+  "Remember voices": "Ingat suara",
+  "Voices you name are kept on this computer and recognized in later meetings.": "Suara yang anda namakan disimpan pada komputer ini dan dikenali dalam mesyuarat seterusnya.",
+  "Forget": "Lupakan",
+  "Forget all": "Lupakan semua",
+  "Name this speaker": "Namakan penutur ini"
 }

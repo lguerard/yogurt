@@ -1250,5 +1250,12 @@
   "Slides from {name}": "Dia’s van {name}",
   "Stop capturing slides": "Stoppen met dia’s vastleggen",
   "The screen or window is no longer available.": "Het scherm of venster is niet meer beschikbaar.",
-  "Windows": "Vensters"
+  "Windows": "Vensters",
+  "Tell voices apart on calls": "Stemmen ook in gesprekken uit elkaar houden",
+  "Also label the other side of a call by voice when the call app names no one.": "Ook de andere kant van een gesprek op stem labelen wanneer de gespreksapp niemand noemt.",
+  "Remember voices": "Stemmen onthouden",
+  "Voices you name are kept on this computer and recognized in later meetings.": "Stemmen die je een naam geeft, worden op deze computer bewaard en in latere vergaderingen herkend.",
+  "Forget": "Vergeten",
+  "Forget all": "Alles vergeten",
+  "Name this speaker": "Deze spreker een naam geven"
 }

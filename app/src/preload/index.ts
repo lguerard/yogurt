@@ -47,6 +47,9 @@ const api: YogurtApi = {
       return () => { ipcRenderer.removeListener('voices:state', on) }
     },
     retry: () => ipcRenderer.invoke('voices:retry'),
+    remembered: () => ipcRenderer.invoke('voices:remembered'),
+    forget: (name) => ipcRenderer.invoke('voices:forget', name),
+    forgetAll: () => ipcRenderer.invoke('voices:forget-all'),
   },
   prompt: {
     state: () => ipcRenderer.invoke('prompt:state'),
@@ -126,6 +129,7 @@ const api: YogurtApi = {
     stop: id => ipcRenderer.invoke('transcript:stop',id),
     get: (id, o) => ipcRenderer.invoke('transcript:get', id, o),
     restore: (id, ids) => ipcRenderer.invoke('transcript:restore', id, ids),
+    nameSpeaker: (id, from, to) => ipcRenderer.invoke('transcript:name-speaker', id, from, to),
     onSegment: (cb) => {
       const on = (_e: unknown, seg: Parameters<typeof cb>[0]) => cb(seg)
       ipcRenderer.on('transcript:segment', on)
@@ -411,6 +415,8 @@ const api: YogurtApi = {
     setIncludeRecordingCredit: (on) => ipcRenderer.invoke('settings:recording-credit', on),
     setBeta: (key, on) => ipcRenderer.invoke('settings:beta', key, on),
     setSpeakersApart: (on) => ipcRenderer.invoke('settings:speakers-apart', on),
+    setVoicesOnCalls: (on) => ipcRenderer.invoke('settings:voices-on-calls', on),
+    setRememberVoices: (on) => ipcRenderer.invoke('settings:remember-voices', on),
     setLiveTranscript: on => ipcRenderer.invoke('settings:live-transcript', on),
     setTranscriptionTiming: value => ipcRenderer.invoke('settings:transcription-timing', value),
     setSummaryTiming: value => ipcRenderer.invoke('settings:summary-timing', value),

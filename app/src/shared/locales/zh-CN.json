@@ -1172,5 +1172,12 @@
   "Slides from {name}": "来自 {name} 的幻灯片",
   "Stop capturing slides": "停止截取幻灯片",
   "The screen or window is no longer available.": "该屏幕或窗口已不可用。",
-  "Windows": "窗口"
+  "Windows": "窗口",
+  "Tell voices apart on calls": "通话中也区分声音",
+  "Also label the other side of a call by voice when the call app names no one.": "通话应用未显示任何人的名字时，也按声音标注通话对方。",
+  "Remember voices": "记住声音",
+  "Voices you name are kept on this computer and recognized in later meetings.": "你命名的声音会保存在这台电脑上，并在之后的会议中被认出。",
+  "Forget": "忘记",
+  "Forget all": "全部忘记",
+  "Name this speaker": "为这位发言人命名"
 }

@@ -1300,5 +1300,12 @@
   "Slides from {name}": "Слайди: {name}",
   "Stop capturing slides": "Припинити зберігати слайди",
   "The screen or window is no longer available.": "Екран або вікно більше недоступні.",
-  "Windows": "Вікна"
+  "Windows": "Вікна",
+  "Tell voices apart on calls": "Розрізняти голоси й у дзвінках",
+  "Also label the other side of a call by voice when the call app names no one.": "Позначати за голосом і співрозмовників у дзвінку, коли застосунок для дзвінків нікого не називає.",
+  "Remember voices": "Запам’ятовувати голоси",
+  "Voices you name are kept on this computer and recognized in later meetings.": "Голоси, яким ви даєте імена, зберігаються на цьому комп’ютері й розпізнаються на наступних зустрічах.",
+  "Forget": "Забути",
+  "Forget all": "Забути всі",
+  "Name this speaker": "Назвати цього мовця"
 }

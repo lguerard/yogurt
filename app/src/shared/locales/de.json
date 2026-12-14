@@ -1250,5 +1250,12 @@
   "Slides from {name}": "Folien von {name}",
   "Stop capturing slides": "Folienaufnahme beenden",
   "The screen or window is no longer available.": "Der Bildschirm oder das Fenster ist nicht mehr verfügbar.",
-  "Windows": "Fenster"
+  "Windows": "Fenster",
+  "Tell voices apart on calls": "Stimmen auch in Anrufen unterscheiden",
+  "Also label the other side of a call by voice when the call app names no one.": "Die andere Seite eines Anrufs ebenfalls nach Stimme kennzeichnen, wenn die Anruf-App niemanden nennt.",
+  "Remember voices": "Stimmen merken",
+  "Voices you name are kept on this computer and recognized in later meetings.": "Stimmen, die du benennst, werden auf diesem Computer gespeichert und in späteren Meetings wiedererkannt.",
+  "Forget": "Vergessen",
+  "Forget all": "Alle vergessen",
+  "Name this speaker": "Diese Person benennen"
 }

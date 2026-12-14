@@ -1208,5 +1208,12 @@
   "Slides from {name}": "{name} থেকে স্লাইড",
   "Stop capturing slides": "স্লাইড ক্যাপচার বন্ধ করুন",
   "The screen or window is no longer available.": "স্ক্রিন বা উইন্ডোটি আর উপলব্ধ নেই।",
-  "Windows": "উইন্ডো"
+  "Windows": "উইন্ডো",
+  "Tell voices apart on calls": "কলেও কণ্ঠ আলাদা করুন",
+  "Also label the other side of a call by voice when the call app names no one.": "কল অ্যাপ কারও নাম না দিলে কলের অন্য পক্ষকেও কণ্ঠ দেখে চিহ্নিত করুন।",
+  "Remember voices": "কণ্ঠ মনে রাখুন",
+  "Voices you name are kept on this computer and recognized in later meetings.": "আপনি যে কণ্ঠের নাম দেন তা এই কম্পিউটারে রাখা হয় এবং পরের মিটিংগুলোতে চেনা হয়।",
+  "Forget": "ভুলে যান",
+  "Forget all": "সব ভুলে যান",
+  "Name this speaker": "এই বক্তার নাম দিন"
 }

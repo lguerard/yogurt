@@ -1253,5 +1253,12 @@
   "Slides from {name}": "Diat lähteestä {name}",
   "Stop capturing slides": "Lopeta diojen tallennus",
   "The screen or window is no longer available.": "Näyttö tai ikkuna ei ole enää käytettävissä.",
-  "Windows": "Ikkunat"
+  "Windows": "Ikkunat",
+  "Tell voices apart on calls": "Erota äänet myös puheluissa",
+  "Also label the other side of a call by voice when the call app names no one.": "Merkitse myös puhelun toinen osapuoli äänen perusteella, kun puhelusovellus ei nimeä ketään.",
+  "Remember voices": "Muista äänet",
+  "Voices you name are kept on this computer and recognized in later meetings.": "Nimeämäsi äänet tallennetaan tälle tietokoneelle ja tunnistetaan myöhemmissä kokouksissa.",
+  "Forget": "Unohda",
+  "Forget all": "Unohda kaikki",
+  "Name this speaker": "Nimeä tämä puhuja"
 }

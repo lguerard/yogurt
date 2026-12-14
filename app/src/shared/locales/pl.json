@@ -1310,5 +1310,12 @@
   "Slides from {name}": "Slajdy z: {name}",
   "Stop capturing slides": "Zatrzymaj przechwytywanie slajdów",
   "The screen or window is no longer available.": "Ekran lub okno nie jest już dostępne.",
-  "Windows": "Okna"
+  "Windows": "Okna",
+  "Tell voices apart on calls": "Rozróżniaj głosy także w rozmowach",
+  "Also label the other side of a call by voice when the call app names no one.": "Oznaczaj według głosu także drugą stronę rozmowy, gdy aplikacja do rozmów nikogo nie nazywa.",
+  "Remember voices": "Zapamiętuj głosy",
+  "Voices you name are kept on this computer and recognized in later meetings.": "Głosy, którym nadasz nazwy, są przechowywane na tym komputerze i rozpoznawane na kolejnych spotkaniach.",
+  "Forget": "Zapomnij",
+  "Forget all": "Zapomnij wszystkie",
+  "Name this speaker": "Nazwij tego mówcę"
 }

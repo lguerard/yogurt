@@ -65,6 +65,10 @@ export type YogurtApi = {
     state(): Promise<import('./beta').VoiceModelState>
     onState(cb: (state: import('./beta').VoiceModelState) => void): () => void
     retry(): Promise<void>
+    /** the voices remembered (Remember voices): names, and how many meetings each was heard in */
+    remembered(): Promise<Array<{ name: string; meetings: number; updatedAt: number }>>
+    forget(name: string): Promise<void>
+    forgetAll(): Promise<void>
   }
   /** the reminder, "Take notes?" and "Stop recording?" card */
   prompt: {
@@ -153,6 +157,8 @@ export type YogurtApi = {
     onSegment(cb: (s: Omit<Segment, 'id'>) => void): () => void
     /** the meeting's saved lines changed (names from the call after it, echo lines shown again): read them again with get */
     onSpeakers(cb: (meetingId: string) => void): () => void
+    /** names a speaker of a finished meeting: every line with that name (null: Them) takes the new one */
+    nameSpeaker(meetingId: string, from: string | null, to: string): Promise<boolean>
     /** current unfinished words are replayed on subscribe, then updated live (text empty: the partial is over) */
     onPartial(cb: (p: TranscriptPartial) => void): () => void
   }
@@ -422,7 +428,7 @@ export type YogurtApi = {
     /** myName: what the person is called in meetings (their Mac's full name, macName, when they never changed it) */
     setMeetingReminders(value: MeetingReminders): Promise<void>
     setDetectMeetingsAutomatically(on: boolean): Promise<void>
-    get(): Promise<{ meetingReminders: MeetingReminders; detectMeetingsAutomatically: boolean; theme: Theme; openAtLogin: boolean; showInMenuBar: boolean; showNextMeeting: boolean; tellSpeakersApart: boolean; hideWhenSharing: boolean; recordingIndicator: RecordingIndicator; notchAvailable: boolean; appVisibility: AppVisibility; appIcon: AppIcon; /** the language picked; '' follows the Mac */ language: string; /** the language in use */ locale: string; /** the Mac's language, among Yogurt's */ systemLocale: string; myName: string; macName: string; /** a recording stops by itself when its call ends (off: ask first) */ stopWhenCallEnds: boolean; recordingReminder: boolean; liveTranscript: boolean; transcriptionTiming: TranscriptionTiming; summaryTiming: SummaryTiming; includeRecordingCredit: boolean; /** Settings → Beta: which of the things still being worked on are switched on */ beta: Record<import('./beta').BetaKey, boolean>; keepRecordings: boolean; /** personal jargon, spelled as typed */ jargon: string[]; dictionary: import('./dictionary').DictionaryEntry[]; /** the language people speak in meetings */ spoken: import('./spoken').Spoken; /** default summary language; '' follows the meeting */ summaryLanguage: string }>
+    get(): Promise<{ meetingReminders: MeetingReminders; detectMeetingsAutomatically: boolean; theme: Theme; openAtLogin: boolean; showInMenuBar: boolean; showNextMeeting: boolean; tellSpeakersApart: boolean; /** under it: the other side of calls told apart too */ voicesOnCalls: boolean; /** under it: voices remembered between meetings */ rememberVoices: boolean; hideWhenSharing: boolean; recordingIndicator: RecordingIndicator; notchAvailable: boolean; appVisibility: AppVisibility; appIcon: AppIcon; /** the language picked; '' follows the Mac */ language: string; /** the language in use */ locale: string; /** the Mac's language, among Yogurt's */ systemLocale: string; myName: string; macName: string; /** a recording stops by itself when its call ends (off: ask first) */ stopWhenCallEnds: boolean; recordingReminder: boolean; liveTranscript: boolean; transcriptionTiming: TranscriptionTiming; summaryTiming: SummaryTiming; includeRecordingCredit: boolean; /** Settings → Beta: which of the things still being worked on are switched on */ beta: Record<import('./beta').BetaKey, boolean>; keepRecordings: boolean; /** personal jargon, spelled as typed */ jargon: string[]; dictionary: import('./dictionary').DictionaryEntry[]; /** the language people speak in meetings */ spoken: import('./spoken').Spoken; /** default summary language; '' follows the meeting */ summaryLanguage: string }>
     /** blank goes back to the Mac's full name */
     setName(name: string): Promise<void>
     setTheme(v: Theme): Promise<void>
@@ -444,6 +450,10 @@ export type YogurtApi = {
     setBeta(key: import('./beta').BetaKey, on: boolean): Promise<void>
     /** Tell speakers apart, in Settings → General */
     setSpeakersApart(on: boolean): Promise<void>
+    /** Tell voices apart on calls, under Tell speakers apart */
+    setVoicesOnCalls(on: boolean): Promise<void>
+    /** Remember voices, under Tell speakers apart */
+    setRememberVoices(on: boolean): Promise<void>
     setKeepRecordings(on: boolean): Promise<void>
     /** saves the whole list; gives back what was kept */
     setDictionary(entries: import('./dictionary').DictionaryEntry[]): Promise<{ entries: import('./dictionary').DictionaryEntry[]; error?: never } | { error: import('./dictionary').DictionaryProblem; entries?: never }>

@@ -930,3 +930,8 @@ pre.answer-word { display:block; }
 .workspace-recorder .note-recording-group .recorder-slides { min-width:30px;padding-inline:8px;gap:4px;font-variant-numeric:tabular-nums; }
 .recorder-slides-menu { width:320px; }
 .recorder-slides-menu img { flex:none; }
+
+/* a finished meeting's speaker name can be changed in place (SpeakerName.tsx) */
+.speaker-name-button { background:none;border:0;padding:0;font:inherit;cursor:pointer;text-align:start; }
+.speaker-name-button:hover { text-decoration:underline;text-underline-offset:2px; }
+.speaker-name-input { font:inherit;padding:0 4px;border:1px solid var(--line);border-radius:4px;background:var(--bg, transparent);color:inherit;min-width:8em; }

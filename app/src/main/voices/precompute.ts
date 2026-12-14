@@ -50,6 +50,8 @@ export function hookPrecompute(p: {
   store: Pick<Store, 'segments' | 'meeting'>
   /** telling speakers apart is on, and this computer has the room for it while it records (not a small Mac) */
   on: () => boolean
+  /** Tell voices apart on calls is on: every call's other side is listened to, not only Zoom's */
+  onCalls?: () => boolean
   /** the voice model's file once it is downloaded and checked */
   model: () => string | undefined
   /** the most audio waiting for transcription, in ms */
@@ -80,8 +82,9 @@ export function hookPrecompute(p: {
     const embedding = p.model()
     if (!embedding || !p.on()) return
     const { track, spans } = sideOf(id)
-    // on a call the voices only carry the names Zoom gives by who is unmuted (index.ts due): other calls aren't listened to
-    if (track === 'them' && p.store.meeting(id)?.app !== 'Zoom') return
+    // on a call the voices only carry the names Zoom gives by who is unmuted (index.ts due): other calls aren't listened
+    // to, unless Tell voices apart on calls is on
+    if (track === 'them' && p.store.meeting(id)?.app !== 'Zoom' && !p.onCalls?.()) return
     const clips = roundClips(spans, key => s.known[track].has(key), s.audio[track]).slice(0, ROUND_WINDOWS)
     if (!clips.length) return
     const skip = skipRound({ running: s.running, backlogMs: p.backlogMs() })

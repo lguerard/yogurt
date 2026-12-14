@@ -1172,5 +1172,12 @@
   "Slides from {name}": "Trang chiếu từ {name}",
   "Stop capturing slides": "Dừng chụp trang chiếu",
   "The screen or window is no longer available.": "Màn hình hoặc cửa sổ không còn khả dụng.",
-  "Windows": "Cửa sổ"
+  "Windows": "Cửa sổ",
+  "Tell voices apart on calls": "Phân biệt giọng nói cả trong cuộc gọi",
+  "Also label the other side of a call by voice when the call app names no one.": "Gắn nhãn theo giọng cho cả phía bên kia của cuộc gọi khi ứng dụng gọi không nêu tên ai.",
+  "Remember voices": "Ghi nhớ giọng nói",
+  "Voices you name are kept on this computer and recognized in later meetings.": "Các giọng nói bạn đặt tên được lưu trên máy tính này và được nhận ra trong các cuộc họp sau.",
+  "Forget": "Quên",
+  "Forget all": "Quên tất cả",
+  "Name this speaker": "Đặt tên cho người nói này"
 }

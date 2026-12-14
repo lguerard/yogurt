@@ -1265,5 +1265,12 @@
   "Slides from {name}": "Diapositivas de {name}",
   "Stop capturing slides": "Dejar de capturar diapositivas",
   "The screen or window is no longer available.": "La pantalla o la ventana ya no está disponible.",
-  "Windows": "Ventanas"
+  "Windows": "Ventanas",
+  "Tell voices apart on calls": "Distinguir voces también en llamadas",
+  "Also label the other side of a call by voice when the call app names no one.": "Etiquetar también por voz al otro lado de una llamada cuando la app de llamadas no nombra a nadie.",
+  "Remember voices": "Recordar voces",
+  "Voices you name are kept on this computer and recognized in later meetings.": "Las voces que nombras se guardan en este ordenador y se reconocen en reuniones posteriores.",
+  "Forget": "Olvidar",
+  "Forget all": "Olvidar todas",
+  "Name this speaker": "Nombrar a esta persona"
 }

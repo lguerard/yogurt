@@ -1268,5 +1268,12 @@
   "Slides from {name}": "Slides de {name}",
   "Stop capturing slides": "Parar de capturar slides",
   "The screen or window is no longer available.": "A tela ou janela não está mais disponível.",
-  "Windows": "Janelas"
+  "Windows": "Janelas",
+  "Tell voices apart on calls": "Diferenciar vozes também nas chamadas",
+  "Also label the other side of a call by voice when the call app names no one.": "Rotular também pela voz o outro lado de uma chamada quando o app de chamada não nomeia ninguém.",
+  "Remember voices": "Lembrar vozes",
+  "Voices you name are kept on this computer and recognized in later meetings.": "As vozes que você nomeia ficam guardadas neste computador e são reconhecidas em reuniões seguintes.",
+  "Forget": "Esquecer",
+  "Forget all": "Esquecer todas",
+  "Name this speaker": "Nomear quem fala"
 }

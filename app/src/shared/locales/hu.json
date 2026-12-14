@@ -1202,5 +1202,12 @@
   "Slides from {name}": "Diák innen: {name}",
   "Stop capturing slides": "Diák rögzítésének leállítása",
   "The screen or window is no longer available.": "A képernyő vagy az ablak már nem érhető el.",
-  "Windows": "Ablakok"
+  "Windows": "Ablakok",
+  "Tell voices apart on calls": "Hangok megkülönböztetése hívásokban is",
+  "Also label the other side of a call by voice when the call app names no one.": "A hívás másik oldalát is hang alapján jelöli, ha a hívásalkalmazás senkit sem nevez meg.",
+  "Remember voices": "Hangok megjegyzése",
+  "Voices you name are kept on this computer and recognized in later meetings.": "Az elnevezett hangokat ez a számítógép tárolja, és a későbbi megbeszéléseken felismeri.",
+  "Forget": "Elfelejtés",
+  "Forget all": "Az összes elfelejtése",
+  "Name this speaker": "Beszélő elnevezése"
 }

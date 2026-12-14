@@ -1298,5 +1298,12 @@
   "Slides from {name}": "Слайды: {name}",
   "Stop capturing slides": "Прекратить сохранять слайды",
   "The screen or window is no longer available.": "Экран или окно больше недоступны.",
-  "Windows": "Окна"
+  "Windows": "Окна",
+  "Tell voices apart on calls": "Различать голоса и в звонках",
+  "Also label the other side of a call by voice when the call app names no one.": "Помечать по голосу и собеседников в звонке, когда приложение для звонков никого не называет.",
+  "Remember voices": "Запоминать голоса",
+  "Voices you name are kept on this computer and recognized in later meetings.": "Голоса, которым вы даёте имена, хранятся на этом компьютере и узнаются на следующих встречах.",
+  "Forget": "Забыть",
+  "Forget all": "Забыть все",
+  "Name this speaker": "Назвать этого говорящего"
 }

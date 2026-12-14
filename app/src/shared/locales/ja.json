@@ -1172,5 +1172,12 @@
   "Slides from {name}": "{name} のスライド",
   "Stop capturing slides": "スライドの取り込みを停止",
   "The screen or window is no longer available.": "画面またはウインドウが利用できなくなりました。",
-  "Windows": "ウインドウ"
+  "Windows": "ウインドウ",
+  "Tell voices apart on calls": "通話でも声を区別する",
+  "Also label the other side of a call by voice when the call app names no one.": "通話アプリが誰の名前も示さないとき、通話相手側も声で区別して表示します。",
+  "Remember voices": "声を記憶する",
+  "Voices you name are kept on this computer and recognized in later meetings.": "名前を付けた声はこのコンピュータに保存され、以降の会議で認識されます。",
+  "Forget": "削除",
+  "Forget all": "すべて削除",
+  "Name this speaker": "この話者に名前を付ける"
 }

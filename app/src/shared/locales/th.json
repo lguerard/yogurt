@@ -1172,5 +1172,12 @@
   "Slides from {name}": "สไลด์จาก {name}",
   "Stop capturing slides": "หยุดจับภาพสไลด์",
   "The screen or window is no longer available.": "หน้าจอหรือหน้าต่างไม่พร้อมใช้งานแล้ว",
-  "Windows": "หน้าต่าง"
+  "Windows": "หน้าต่าง",
+  "Tell voices apart on calls": "แยกแยะเสียงในการโทรด้วย",
+  "Also label the other side of a call by voice when the call app names no one.": "ติดป้ายกำกับฝ่ายตรงข้ามในการโทรตามเสียงด้วย เมื่อแอปโทรไม่ได้ระบุชื่อใคร",
+  "Remember voices": "จดจำเสียง",
+  "Voices you name are kept on this computer and recognized in later meetings.": "เสียงที่คุณตั้งชื่อจะถูกเก็บไว้ในคอมพิวเตอร์เครื่องนี้และจดจำได้ในการประชุมครั้งต่อไป",
+  "Forget": "ลืม",
+  "Forget all": "ลืมทั้งหมด",
+  "Name this speaker": "ตั้งชื่อผู้พูดคนนี้"
 }

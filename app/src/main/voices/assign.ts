@@ -53,7 +53,9 @@ export function voiceOfLines(lines: NamedLine[], turns: VoiceTurn[]): Map<number
 export function nameVoices(lines: NamedLine[], turns: VoiceTurn[], voices: number, o: { /** a line with no name yet (the mic's lines in a room: as recorded) */ open?: (speaker: string | null) => boolean
   /** a meeting told apart before: only lines with no name get one, the one most of their voice's named lines have. No new numbers, nothing renamed */ fill?: boolean
   /** names for voices from the call app's other readings (who was unmuted, voices/unmuted.ts), used where lines name none */ known?: Map<number, string>
-  /** false on a call: a voice with no name stays as it is, never Speaker 1 */ numbers?: boolean } = {}): Array<{ id: number; speaker: string }> {
+  /** false on a call: a voice with no name stays as it is, never Speaker 1 */ numbers?: boolean
+  /** names for voices that are clearly a voice the person asked to remember (memory.ts): after the call app's names, before a number */
+  remembered?: ReadonlyMap<number, string> } = {}): Array<{ id: number; speaker: string }> {
   const blank = o.open ?? unnamed
   const voiceOf = voiceOfLines(lines, turns)
   const open = lines.filter(l => blank(l.speaker) && voiceOf.get(l.id) != null)
@@ -74,6 +76,12 @@ export function nameVoices(lines: NamedLine[], turns: VoiceTurn[], voices: numbe
   const taken = new Set(nameOf.values()), count = new Map<string, number>()
   for (const n of o.known?.values() ?? []) count.set(n, (count.get(n) ?? 0) + 1)
   for (const [v, n] of o.known ?? []) if (!nameOf.has(v) && !taken.has(n) && count.get(n) === 1) nameOf.set(v, n)
+  // a remembered voice names a voice nothing else named, unless that name is on the meeting's lines already (it is
+  // someone else's there) or another voice has it. Not on a meeting told apart before: nothing new is given then
+  if (!o.fill) {
+    const used = new Set([...nameOf.values(), ...lines.flatMap(l => (blank(l.speaker) ? [] : [l.speaker!]))])
+    for (const [v, n] of o.remembered ?? []) if (!nameOf.has(v) && !used.has(n)) { nameOf.set(v, n); used.add(n) }
+  }
 
   const heard = [...new Set(open.map(l => voiceOf.get(l.id)!))]
   const left = heard.filter(v => !nameOf.has(v))

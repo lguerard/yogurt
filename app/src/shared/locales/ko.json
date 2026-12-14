@@ -1172,5 +1172,12 @@
   "Slides from {name}": "{name}의 슬라이드",
   "Stop capturing slides": "슬라이드 캡처 중지",
   "The screen or window is no longer available.": "화면이나 윈도우를 더 이상 사용할 수 없습니다.",
-  "Windows": "윈도우"
+  "Windows": "윈도우",
+  "Tell voices apart on calls": "통화에서도 목소리 구분하기",
+  "Also label the other side of a call by voice when the call app names no one.": "통화 앱이 아무 이름도 알려 주지 않을 때 통화 상대방도 목소리로 구분해 표시합니다.",
+  "Remember voices": "목소리 기억하기",
+  "Voices you name are kept on this computer and recognized in later meetings.": "이름을 붙인 목소리는 이 컴퓨터에 저장되고 이후 회의에서 인식됩니다.",
+  "Forget": "잊기",
+  "Forget all": "모두 잊기",
+  "Name this speaker": "이 화자 이름 지정"
 }

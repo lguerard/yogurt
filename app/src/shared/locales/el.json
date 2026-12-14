@@ -1253,5 +1253,12 @@
   "Slides from {name}": "Διαφάνειες από {name}",
   "Stop capturing slides": "Διακοπή λήψης διαφανειών",
   "The screen or window is no longer available.": "Η οθόνη ή το παράθυρο δεν είναι πλέον διαθέσιμο.",
-  "Windows": "Παράθυρα"
+  "Windows": "Παράθυρα",
+  "Tell voices apart on calls": "Διάκριση φωνών και στις κλήσεις",
+  "Also label the other side of a call by voice when the call app names no one.": "Επισήμανση και της άλλης πλευράς μιας κλήσης με βάση τη φωνή, όταν η εφαρμογή κλήσεων δεν ονομάζει κανέναν.",
+  "Remember voices": "Απομνημόνευση φωνών",
+  "Voices you name are kept on this computer and recognized in later meetings.": "Οι φωνές που ονομάζετε φυλάσσονται σε αυτόν τον υπολογιστή και αναγνωρίζονται σε επόμενες συσκέψεις.",
+  "Forget": "Διαγραφή",
+  "Forget all": "Διαγραφή όλων",
+  "Name this speaker": "Ονομασία αυτού του ομιλητή"
 }

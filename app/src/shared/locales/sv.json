@@ -1250,5 +1250,12 @@
   "Slides from {name}": "Bilder från {name}",
   "Stop capturing slides": "Sluta spara bilder",
   "The screen or window is no longer available.": "Skärmen eller fönstret är inte längre tillgängligt.",
-  "Windows": "Fönster"
+  "Windows": "Fönster",
+  "Tell voices apart on calls": "Skilj på röster i samtal också",
+  "Also label the other side of a call by voice when the call app names no one.": "Märk även den andra sidan av ett samtal efter röst när samtalsappen inte namnger någon.",
+  "Remember voices": "Kom ihåg röster",
+  "Voices you name are kept on this computer and recognized in later meetings.": "Röster som du namnger sparas på den här datorn och känns igen i senare möten.",
+  "Forget": "Glöm",
+  "Forget all": "Glöm alla",
+  "Name this speaker": "Namnge den här talaren"
 }
