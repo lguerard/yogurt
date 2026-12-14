@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { readCall, summarize, zoomLinuxTile, zoomTile, type AxNode, type AxWindow } from '../src/main/callNames/parse'
+import { readCall, summarize, zoomLinuxMuted, zoomLinuxTile, zoomTile, type AxNode, type AxWindow } from '../src/main/callNames/parse'
+import { namesByUnmuted, unmutedPoints } from '../src/main/voices/unmuted'
 import { nameFor } from '../src/main/callNames/attribute'
 
 const node = (r: string, o: Partial<AxNode> = {}, ...k: AxNode[]): AxNode => ({ r, ...o, ...(k.length ? { k } : {}) })
@@ -156,6 +157,87 @@ describe('Zoom', () => {
       return { ms: i * 500, ...r, most: 21 }
     })
     for (let start = 0; start < 110_000; start += 7_000) expect(nameFor({ startMs: start, endMs: start + 5_000 }, samples)).toBeNull()
+  })
+})
+
+// ---- Linux Zoom 7.2.1: the Mute/Unmute button on each tile, as the host sees it ----
+// Laurent's tree (names made up): the tile's first button is "Mute" on every tile of one call, "Unmute" here.
+// Read as the host's action on that person's mic: "Mute" while they are unmuted, "Unmute" while they are muted.
+/** a Linux tile as Zoom 7.2.1 draws it; mic: the word on its first button, none for a call I do not host */
+const linuxTile = (name: string, mic?: string, active = true) => node('push button', { t: `video item ${name}${active ? ' Active Speaker' : ''}` },
+  node('label'),
+  ...(mic ? [node('push button', { t: mic }, node('label'))] : []),
+  node('push button', { t: 'Float over gallery' }), node('push button', { t: 'Show in gallery' }), node('push button', { t: 'More' }))
+const linuxMeeting = (...tiles: AxNode[]) => win(node('frame', { t: 'Meeting' }, node('panel', {}, ...tiles)), 'Meeting')
+
+describe('Linux Zoom: who is unmuted, from the host\'s Mute/Unmute buttons', () => {
+  it('"Mute" is someone unmuted, "Unmute" someone muted; nothing else says either', () => {
+    expect(zoomLinuxMuted(linuxTile('Ana Ruiz', 'Mute'))).toBe(false)
+    expect(zoomLinuxMuted(linuxTile('Ana Ruiz', 'Unmute'))).toBe(true)
+    // not the host: no such button
+    expect(zoomLinuxMuted(linuxTile('Ana Ruiz'))).toBeNull()
+    // another language, other words, another case: no guess
+    for (const word of ['Stummschalten', 'Couper le micro', 'Ask to Unmute', 'mute', 'UNMUTE', 'Mute all']) expect(zoomLinuxMuted(linuxTile('Ana Ruiz', word))).toBeNull()
+    // two different words on one tile say nothing
+    expect(zoomLinuxMuted(node('push button', { t: 'video item Ana Ruiz' }, node('push button', { t: 'Mute' }), node('push button', { t: 'Unmute' })))).toBeNull()
+    // only the tile's own buttons: a "Mute" deeper down is not its button
+    expect(zoomLinuxMuted(node('push button', { t: 'video item Ana Ruiz' }, node('panel', {}, node('push button', { t: 'Mute' }))))).toBeNull()
+  })
+
+  it('the reading lists the tiles saying Mute as unmuted, like the Mac tiles\' words', () => {
+    const r = readCall('zoom', [linuxMeeting(linuxTile('Ana Ruiz', 'Mute'), linuxTile('Bo Park', 'Unmute'), linuxTile('Cy Dao', 'Mute'), linuxTile('Dee Fox', 'Unmute'))])
+    expect(r).toEqual({ speaking: [], participants: ['Ana Ruiz', 'Bo Park', 'Cy Dao', 'Dee Fox'], me: null, unmuted: ['Ana Ruiz', 'Cy Dao'] })
+  })
+
+  it('a tile with no button, or another language, is no one unmuted, and never muted either', () => {
+    const r = readCall('zoom', [linuxMeeting(linuxTile('Ana Ruiz', 'Mute'), linuxTile('Bo Park'), linuxTile('Cy Dao', 'Stummschalten'))])
+    expect(r.unmuted).toEqual(['Ana Ruiz'])
+    // the mute words never name anyone talking now, not even the one other person unmuted (the Mac's byMute rule):
+    // on Linux that is only the one tile marked Active Speaker, until the buttons are known to mean what they seem to
+    const one = readCall('zoom', [linuxMeeting(linuxTile('Me Myself', 'Mute', false), linuxTile('Bo Park', 'Unmute', false), linuxTile('Cy Dao', 'Mute', false), linuxTile('Dee Fox', 'Unmute', false))], { myNames: ['Me Myself'] })
+    expect(one).toEqual({ speaking: [], participants: ['Me Myself', 'Bo Park', 'Cy Dao', 'Dee Fox'], me: null, unmuted: ['Me Myself', 'Cy Dao'] })
+  })
+
+  it('a call I do not host, or in another language, reads as before: no word on who is unmuted', () => {
+    const notHost = readCall('zoom', [linuxMeeting(linuxTile('Ana Ruiz'), linuxTile('Bo Park'), linuxTile('Cy Dao'))])
+    expect(notHost).toEqual({ speaking: [], participants: ['Ana Ruiz', 'Bo Park', 'Cy Dao'], me: null })
+    expect(readCall('zoom', [linuxMeeting(linuxTile('Ana Ruiz', 'Stummschalten'), linuxTile('Bo Park', 'Stummschalten'), linuxTile('Cy Dao', 'Stummschalten'))])).not.toHaveProperty('unmuted')
+  })
+
+  it('the one tile marked Active Speaker still names who talks, next to the mute words', () => {
+    const r = readCall('zoom', [linuxMeeting(linuxTile('Ana Ruiz', 'Mute'), linuxTile('Bo Park', 'Unmute', false), linuxTile('Cy Dao', 'Unmute', false))])
+    expect(r).toEqual({ speaking: ['Ana Ruiz'], participants: ['Ana Ruiz', 'Bo Park', 'Cy Dao'], me: null, unmuted: ['Ana Ruiz'] })
+  })
+
+  // the whole way: a gallery marking every tile (so nobody is named live), the host's buttons saying who unmutes, and
+  // the voices pass after the meeting (voices/unmuted.ts) naming each voice after the one who unmuted while it spoke
+  it('a gallery call I host: the voices take the name of who was unmuted while they spoke', () => {
+    const everyone = ['Me Myself', 'Ana Ruiz', 'Bo Park', 'Cy Dao', 'Dee Fox']
+    const reading = (open: string[]) => readCall('zoom', [linuxMeeting(...everyone.map((p) => linuxTile(p, open.includes(p) ? 'Mute' : 'Unmute')))])
+    const samples: Array<ReturnType<typeof readCall> & { ms: number }> = []
+    const turns: Array<{ startMs: number; endMs: number; voice: number }> = []
+    let t = 0
+    const say = (voice: number, who: string | null, ms: number) => {
+      // Cy stays unmuted all along; each speaker unmutes for their turn, then mutes again
+      for (let at = t; at < t + ms; at += 500) samples.push({ ms: at, ...reading(['Cy Dao', ...(who ? [who] : [])]) })
+      turns.push({ startMs: t, endMs: t + ms, voice })
+      t += ms
+      for (let at = t; at < t + 4000; at += 500) samples.push({ ms: at, ...reading(['Cy Dao']) })
+      t += 4000
+    }
+    for (let round = 0; round < 5; round++) { say(0, 'Ana Ruiz', 10_000); say(1, 'Bo Park', 8000); say(2, null, 6000) }
+    // nobody is marked talking live: every tile says Active Speaker
+    expect(samples.every((x) => x.speaking.length === 0)).toBe(true)
+    const names = namesByUnmuted(turns, unmutedPoints(samples, ['Me Myself']))
+    expect(names.get(0)).toBe('Ana Ruiz')
+    expect(names.get(1)).toBe('Bo Park')
+    // someone unmuted all along names no voice
+    expect(names.has(2)).toBe(false)
+  })
+
+  it('a call I do not host names no voice that way', () => {
+    const samples = Array.from({ length: 200 }, (_, i) => ({ ms: i * 500, ...readCall('zoom', [linuxMeeting(...['Ana Ruiz', 'Bo Park', 'Cy Dao'].map((p) => linuxTile(p)))]) }))
+    expect(namesByUnmuted([{ startMs: 0, endMs: 60_000, voice: 0 }], unmutedPoints(samples)).size).toBe(0)
   })
 })
 

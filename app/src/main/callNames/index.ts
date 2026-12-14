@@ -258,6 +258,10 @@ export function hookCallNames(p: {
         ? `; nobody named: ${read.length} of ${s.samples.length} readings read the app, at most ${most} in the call, ${markedOther(read, o)} marked the other side talking`
         : ''
       log(`call names: ${s.samples.length} readings, ${names.filter((x) => x.speaker).length} of ${lines.length} lines of the other side named, ${added} people added, ${merged} names filled${why}`)
+      // counts only: how often the app said who was unmuted (Zoom's tile words; on Linux the host's Mute buttons), the
+      // one thing the voices name a call's lines by when it marked nobody talking
+      const open = read.filter((x) => x.unmuted)
+      if (open.length) log(`call names: ${open.length} of ${s.samples.length} readings said who was unmuted, at most ${open.reduce((n, x) => Math.max(n, x.unmuted!.length), 0)} at once`)
       if (moved.length || added || merged) p.changed(m.id)
     })().catch((e) => console.error('call names after the meeting failed', e)).finally(() => { sessions.delete(m.id); finals.delete(m.id) })
     finals.set(m.id, final)
