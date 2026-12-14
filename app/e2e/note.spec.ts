@@ -1,4 +1,4 @@
-import { openFromCorner } from './cornerNavigation'
+import { openTrash } from './cornerNavigation'
 import { selectNoteVersion } from './noteVersion'
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
@@ -61,7 +61,7 @@ test('Stop ends recording when its metadata cannot save, and Retry saves without
     expect(await fake<Snap>(app, 'widget')).toMatchObject({ visible: false, notice: { title: 'Recording stopped. Open Yogurt to finish saving.', meetingId: id } })
     await page.getByTestId('note-menu-button').click()
     await expect(page.getByTestId('note-delete')).toBeDisabled()
-    await expect(page.getByTestId('note-delete')).toContainText('Finish saving first')
+    await expect(page.getByTestId('note-delete')).toHaveAccessibleDescription('Finish saving first')
     await page.keyboard.press('Escape')
     expect(await page.evaluate((id) => window.yogurt.meetings.delete(id), id)).toBe('save-pending')
     expect(await page.evaluate((id) => window.yogurt.meetings.trash(id), id)).toBe('save-pending')
@@ -73,6 +73,8 @@ test('Stop ends recording when its metadata cannot save, and Retry saves without
     await expect(page.getByTestId('trash-undo')).toHaveCount(0)
     await expect(page.getByTestId('past-note')).toHaveCount(1)
     await page.getByTestId('past-note').click()
+    // The toast outlives the page change, so wait for the note's footer before measuring against it.
+    await expect(page.locator('.note-footer')).toBeAttached()
     await expect.poll(() => page.getByTestId('trash-toast').evaluate((toast) => {
       const footer = document.querySelector('.note-footer')!.getBoundingClientRect()
       return footer.top - toast.getBoundingClientRect().bottom
@@ -182,11 +184,14 @@ test('stopping writes the enhanced notes, streamed in, with their own line marke
     await expect(editor.locator('.mine')).toHaveText('ship site on tuesday')
     await expect(editor.locator('li strong').filter({ hasText: 'You:' })).toBeVisible()
     expect((await notesOf(page, id)).enhanced).toContain('<mine>ship site on tuesday</mine>')
-    await expect(page.getByTestId('note-duration')).toHaveText('1 min')
+    const finished = (await page.evaluate(id => window.yogurt.meetings.get(id), id))!
+    expect(finished.endedAt).toBeGreaterThan(finished.startedAt)
+    expect(finished.durationMs ?? finished.endedAt! - finished.startedAt).toBeGreaterThan(0)
+    await expect(page.locator('.note-footer-bar')).toHaveCount(0)
 
     await selectNoteVersion(page, 'mine')
     await expect(page.getByTestId('note-mine')).toHaveText('ship site on tuesday')
-    await expect(page.getByTestId('note-enhanced')).toHaveCount(0)
+    await expect(page.getByTestId('note-enhanced')).toBeHidden()
     await selectNoteVersion(page, 'enhanced')
     await expect(page.getByTestId('note-enhanced-editor').locator('h2').first()).toHaveText('Launch plan')
     await page.getByTestId('note-summary-tab').press('ArrowLeft')
@@ -459,7 +464,7 @@ test('move a note to Trash after recording, undo the move, then delete it foreve
     await page.getByRole('menuitem', { name: 'Move to Trash', exact: true }).click()
     await expect(page.getByTestId('home')).toBeVisible()
     await expect(page.getByTestId('past-note')).toHaveCount(0)
-    await expect(page.getByTestId('trash-toast')).toContainText('Moved to the Trash')
+    await expect(page.getByTestId('trash-toast')).toContainText('Moved to Trash')
     expect(existsSync(dir)).toBe(true)
     // Undo: back in its note
     await page.getByTestId('trash-undo').click()
@@ -470,7 +475,7 @@ test('move a note to Trash after recording, undo the move, then delete it foreve
     await page.getByRole('menuitem', { name: 'Move to Trash', exact: true }).click()
     await expect(page.getByTestId('home')).toBeVisible()
     // Delete forever, from the Trash: asks first, Cancel focused
-    await openFromCorner(page, 'nav-trash')
+    await openTrash(page)
     await expect(page.getByTestId('trash-row')).toHaveCount(1)
     await page.getByTestId('trash-row').hover()
     await page.getByTestId('trash-delete').click()
@@ -506,7 +511,7 @@ test('delete from a card on home moves it to the Trash at once; Undo brings it b
     await expect(page.getByTestId('delete-confirm')).toHaveCount(0)
     await expect(page.getByTestId('past-note')).toHaveCount(2)
     await expect(page.getByTestId('past-note').filter({ hasText: title })).toHaveCount(0)
-    await expect(page.getByTestId('trash-toast')).toContainText('Moved to the Trash')
+    await expect(page.getByTestId('trash-toast')).toContainText('Moved to Trash')
     await page.getByTestId('trash-undo').click()
     await expect(page.getByTestId('trash-toast')).toHaveCount(0)
     await expect(page.getByTestId('past-note')).toHaveCount(3)

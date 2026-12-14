@@ -1,3 +1,6 @@
+<div align="center"><strong>English</strong><span> · </span><a href="README.fr.md">Français</a><span> · </span><a href="README.de.md">Deutsch</a><span> · </span><a href="README.es.md">Español</a><span> · </span><a href="README.pt-BR.md">Português (Brasil)</a><span> · </span><a href="README.it.md">Italiano</a><span> · </span><a href="README.ja.md">日本語</a><span> · </span><a href="README.zh-CN.md">简体中文</a><span> · </span><a href="README.ar.md">العربية</a><span> · </span><a href="README.tr.md">Türkçe</a><span> · </span><a href="README.vi.md">Tiếng Việt</a><span> · </span><a href="README.ru.md">Русский</a><span> · </span><a href="README.uk.md">Українська</a></div>
+<br />
+
 <p align="center"><a href="https://yogurt.so?utm_source=github&utm_medium=readme&utm_campaign=yogurt"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-banner-app-dark.webp"><img src="docs/assets/readme-banner-app-light.webp" width="880" alt="Yogurt. AI meeting notes without a bot. The app showing a launch planning meeting with Ask open."></picture></a></p>
 
 <div align="center"><strong>Yogurt</strong></div>
@@ -15,7 +18,11 @@ Yogurt records your microphone and call audio, then transcribes and summarizes o
 
 ## Why
 
-Our conversations should be our own business. Good notes shouldn't need third-party servers or an account. That's why we built Yogurt to record, transcribe and summarize on your computer. It goes online only to download models and check for updates.
+Our conversations should be our own business. Good notes shouldn't need third-party servers or an account. That's why we built Yogurt to record, transcribe and summarize on your computer. It goes online to download models and check for updates, and when you choose to share a note.
+
+## Meet Yogurt
+
+https://github.com/user-attachments/assets/0d5ea4bd-7c03-4f00-9da4-a591dcf5c482
 
 ## Download
 
@@ -34,7 +41,7 @@ brew install --cask frigadehq/yogurt/yogurt
 - **Private by default.** Your audio, transcripts and AI processing stay on your computer.
 - **Free and open source.** You can use Yogurt without an account.
 - **Who said what.** Yogurt names speakers from Zoom, Teams and Meet on Mac, Windows and Linux. With Zoom's Transcript panel open, it also matches each line to who Zoom says said it.
-- **Languages.** Multi-language mode transcribes 99 languages, follows each side of the call in its own language, and keeps up when someone switches languages mid-meeting.
+- **Languages.** Pick any of 99 languages for meetings held in one, or Auto, which follows each side of the call in its own language and keeps up when someone switches languages mid-meeting.
 - **Recording reminders.** Yogurt offers to record when a supported call starts.
 - **Answers with sources.** Yogurt answers questions across meetings and links to the source.
 - **Folders and search.** You can find meetings by folder, title, notes or transcript.
@@ -52,7 +59,7 @@ https://github.com/user-attachments/assets/da16b894-beb1-491a-89e1-fd10666dc9b8
 2. **Transcribe.** Yogurt uses whisper.cpp and, on supported Macs, Apple SpeechAnalyzer.
 3. **Summarize and ask.** A local open-weight model runs through llama.cpp.
 
-Meeting data stays local; Yogurt goes online for model downloads and update checks.
+Meeting data stays local unless you share a note; Yogurt goes online for model downloads and update checks.
 
 <details><summary>Where your meetings, recordings, settings and models are stored</summary>
 
@@ -108,7 +115,7 @@ Meeting data stays local; Yogurt goes online for model downloads and update chec
 
 <br>
 
-> No. Your recordings, transcripts and notes stay on your computer, and Yogurt has no server that receives them, so nobody at Yogurt can read them. The AI models run on your computer and don't learn from your meetings. Yogurt only goes online to download its models, check for updates and, if you add one, read your calendar link.
+> No. Your recordings, transcripts and notes stay on your computer, and the AI models run there too, so they don't learn from your meetings. Nobody at Yogurt can read them. The one thing that can reach us is a share link you choose to create. That copy is encrypted on your computer first, and the key never reaches our server. Yogurt also goes online to download its models, check for updates, read your calendar link if you add one, and fetch your Granola notes if you connect Granola.
 
 </details>
 
@@ -116,7 +123,7 @@ Meeting data stays local; Yogurt goes online for model downloads and update chec
 
 <br>
 
-> Yogurt keeps everything on your computer: audio, transcripts and notes are never uploaded, and transcription and summaries run offline. That makes it a good fit for client calls, therapy sessions, legal work and board meetings where audio can't go to a cloud service. You can also turn off saving audio in **Settings**, and Yogurt is open source, so anyone can check what it does. Follow your own rules on getting consent to record.
+> Yogurt keeps your meetings on your computer. Audio is never uploaded, and transcription and summaries run offline. Nothing from a meeting reaches us unless you create a share link for it. That makes it a good fit for client calls, therapy sessions, legal work and board meetings where audio can't go to a cloud service. You can also turn off saving audio in **Settings**, and Yogurt is open source, so anyone can check what it does. Let people know before you record them, and get their consent where the law requires it. Share links aren't the place for patient records or other regulated information.
 
 </details>
 
@@ -124,7 +131,7 @@ Meeting data stays local; Yogurt goes online for model downloads and update chec
 
 <br>
 
-> At least 8 GB. Yogurt checks your computer during setup and picks the best transcription and notes models it can run well. With 16 GB or more, Yogurt can usually run a larger notes model that writes better notes.
+> At least 8 GB. Yogurt checks your computer during setup and picks the best transcription and notes models it can run well. With 16 GB or more, Yogurt can usually run a larger notes model that writes better notes. You don’t need a graphics card: without one, Yogurt runs on the processor.
 
 </details>
 
@@ -164,7 +171,7 @@ Meeting data stays local; Yogurt goes online for model downloads and update chec
 
 <br>
 
-> In **Settings → AI apps**, turn on access, copy the helper command, and add it as a local MCP server in your assistant app. Access is off by default. The app can read your meetings (including their calendar details: the event, and attendees' names and emails), notes and transcripts, but cannot change them. It may send what it reads to its own online model. Turn access off in Yogurt to stop further reads.
+> In **Settings → AI apps**, turn on access, copy the helper command, and add it as a local MCP server in your assistant app. Access is off by default. The app can read your meetings (including their calendar details: the event, and attendees' names and emails), notes and transcripts. It can only make changes (filing, renaming, notes, recording) if you also turn on **Let AI apps make changes**, which is off by default. It may send what it reads to its own online model. Turn access off in Yogurt to stop further reads. Each meeting comes with a `yogurt://meeting/<id>` link the app can give you: clicking it opens that meeting in Yogurt.
 
 </details>
 
@@ -172,7 +179,7 @@ Meeting data stays local; Yogurt goes online for model downloads and update chec
 
 <br>
 
-> Access is off until you enable it in **Settings → AI apps**. Apps get read-only access to meetings (with their calendar event and attendees' names and emails), notes and transcripts. Mac and Linux use a socket in your profile folder with `0600` permissions, so only your user account can open it. Windows uses a named pipe with a new random name each launch, stored only in your profile folder. There is no per-app token, so any app running under your account can read while access is on. Settings shows connected apps by their self-reported names.
+> Access is off until you enable it in **Settings → AI apps**. Apps get read access to meetings (with their calendar event and attendees' names and emails), notes and transcripts, and can make changes only with the separate **Let AI apps make changes** switch, which is off by default. Mac and Linux use a socket in your profile folder with `0600` permissions, so only your user account can open it. Windows uses a named pipe with a new random name each launch, stored only in your profile folder. There is no per-app token, so any app running under your account can read while access is on. Settings shows connected apps by their self-reported names.
 
 </details>
 
@@ -180,7 +187,7 @@ Meeting data stays local; Yogurt goes online for model downloads and update chec
 
 <br>
 
-> Transcription uses Parakeet TDT 0.6B v3 (NVIDIA, CC BY 4.0) for the 25 languages it covers and Whisper for the rest, both through whisper.cpp; Whisper is large-v3-turbo or a smaller model depending on your computer. On supported Macs, Apple SpeechAnalyzer supplies live words while Parakeet or Whisper produces the saved transcript. Summaries and answers use a local open-weight model from the Gemma 4, gpt-oss or Qwen3 families, chosen for your hardware and run through llama.cpp. The app uses Electron and needs no account.
+> Transcription uses Parakeet TDT 0.6B v3 (NVIDIA, CC BY 4.0) for the 25 languages it covers and Whisper for the rest, both through whisper.cpp; Whisper is large-v3-turbo or a smaller model depending on your computer. On supported Macs, Apple SpeechAnalyzer supplies live words while Parakeet or Whisper produces the saved transcript. After a meeting, the other side's speakers are told apart by voice with TitaNet Large (NVIDIA, CC BY 4.0) through sherpa-onnx and ONNX Runtime. Summaries and answers use a local open-weight model from the Gemma 4, gpt-oss or Qwen3 families, chosen for your hardware and run through llama.cpp. The app uses Electron and needs no account.
 
 </details>
 
@@ -188,9 +195,9 @@ Meeting data stays local; Yogurt goes online for model downloads and update chec
 
 <br>
 
-> Pick **Multi-language** in **Settings → Language → Spoken language** to transcribe 99 languages. You can also switch from the **English** menu in a note’s footer before or during recording. English only is the default, and it’s the fastest and most accurate choice for English meetings.
+> **Spoken language** is English only by default. For other languages, pick **Other language** in **Settings → Recording & notes → Language**, or from the **English** menu under a note before or during recording. It starts on **Auto**, which hears the language for you; if your meetings are all in one language, pick it from the list of 99 instead. A language you pick is never guessed, so no line comes out in a language that was misheard.
 >
-> In Multi-language mode, you and the other side of the call can each speak your own language, and Yogurt follows along when someone switches languages mid-meeting. Summaries follow the meeting’s main language, or the one you pick in **Settings → Summary language**. Answers in Ask follow your question’s language. Settings also offers 32 app languages.
+> On Auto, you and the other side of the call can each speak your own language, and Yogurt follows along when someone switches languages mid-meeting. Summaries follow the meeting’s main language, or the one you pick in **Settings → Summary language**. Answers in Ask follow your question’s language. Settings also offers 32 app languages.
 
 </details>
 
@@ -199,6 +206,14 @@ Meeting data stays local; Yogurt goes online for model downloads and update chec
 <br>
 
 > You can record calls in any app because Yogurt captures your microphone and system audio. Call detection covers Zoom, Teams and Meet. On Mac, Yogurt can also read their speaker names with Accessibility permission, when the call app shows who is speaking.
+
+</details>
+
+<details><summary><strong>Does Yogurt do speaker diarization and speaker recognition?</strong></summary>
+
+<br>
+
+> Yes, for in-person meetings. When you record a room on one microphone, Yogurt tells people apart by their voices after the meeting (speaker diarization) and labels them Speaker 1, Speaker 2 and so on. On calls, your side and the other side are already recorded separately, and names come from Zoom, Teams and Meet; when the call app doesn’t say who is talking, the line shows as Them. It all runs on your computer with a small model, about 100 MB, and voices aren’t kept after the meeting. Turn **Tell speakers apart** on or off in **Settings**.
 
 </details>
 
@@ -227,6 +242,7 @@ Meeting data stays local; Yogurt goes online for model downloads and update chec
 ## Development
 
 - [Build and run locally](docs/building.md)
+- [Contributing](CONTRIBUTING.md)
 
 ---
 

@@ -139,11 +139,12 @@ describe('settings, with changes allowed', () => {
     expect(await json(mcp, 'set_custom_words', { words: ['Acme', 'Kubernetes'] })).toEqual({ custom_words: ['Acme', 'Kubernetes'] })
     expect(await call(mcp, 'set_custom_words', { words: [1] })).toMatchObject({ isError: true })
     await call(mcp, 'set_spoken_language', { language: 'multi' })
-    expect(await call(mcp, 'set_spoken_language', { language: 'fr' })).toMatchObject({ isError: true })
+    expect(await call(mcp, 'set_spoken_language', { language: 'es' })).toMatchObject({ text: 'Meetings are now heard as Spanish only.' })
+    expect(await call(mcp, 'set_spoken_language', { language: 'klingon' })).toMatchObject({ isError: true })
     await call(mcp, 'set_summary_language', { language: 'de' })
     await call(mcp, 'set_summary_language', { language: '' })
     expect(await call(mcp, 'set_summary_language', { language: 'klingon' })).toMatchObject({ isError: true, text: expect.stringContaining('de (German)') })
-    expect(calls).toEqual([['setJargon', ['Acme', 'Kubernetes']], ['setSpoken', 'multi'], ['setSummaryLanguage', 'de'], ['setSummaryLanguage', '']])
+    expect(calls).toEqual([['setJargon', ['Acme', 'Kubernetes']], ['setSpoken', 'multi'], ['setSpoken', 'es'], ['setSummaryLanguage', 'de'], ['setSummaryLanguage', '']])
     expect(MCP_TOOLS.map((t) => t.name).filter((n) => /privacy|permission|ai_apps|mcp|keep_recordings|delete_audio/.test(n))).toEqual([])
   })
 })
@@ -158,4 +159,24 @@ it('validates timing changes and uses the same preferences as Settings', async (
     expect(await call(mcp, tool, {})).toMatchObject({ isError: true })
   }
   expect(calls).toHaveLength(2)
+})
+
+describe('prepare_meeting: notes for a meeting that has not happened yet', () => {
+  it('makes the note for a calendar event, which set_my_notes then fills in', async () => {
+    const { mcp, store, calls } = setup({ changes: true })
+    const got = await json(mcp, 'prepare_meeting', { event_id: EVENT.id, date: '2026-11-21' })
+    expect(got).toMatchObject({ id: expect.any(String), link: `yogurt://meeting/${got.id}`, title: 'Pricing sync', start: '2026-11-21T15:00:00.000Z', attendees: [{ name: 'Dana Smith', email: 'dana@acme.com' }] })
+    expect(store.meeting(got.id)?.state).toBe('prepared')
+    expect(calls.find((c) => c[0] === 'prepare')?.[1]).toBe(EVENT.id)
+    await json(mcp, 'set_my_notes', { id: got.id, markdown: '## Agenda\n- New tiers' })
+    expect(store.notes(got.id).mine).toBe('## Agenda\n- New tiers')
+    // asked again, the same note
+    expect((await json(mcp, 'prepare_meeting', { event_id: EVENT.id })).id).toBe(got.id)
+  })
+  it('says so for an event that is not on the calendar, and only with changes allowed', async () => {
+    const { mcp, allowChanges } = setup({ changes: true })
+    expect(await call(mcp, 'prepare_meeting', { event_id: 'gone' })).toMatchObject({ isError: true, text: expect.stringContaining('not on the calendar') })
+    allowChanges(false)
+    expect(await call(mcp, 'prepare_meeting', { event_id: EVENT.id })).toMatchObject({ isError: true, text: expect.stringContaining('Let AI apps make changes') })
+  })
 })

@@ -6,6 +6,7 @@ import { connectGranola, refreshGranola } from '../src/main/granolaOAuth'
 import { granolaMcpItems, GranolaLimit } from '../src/main/granolaMcp'
 import { safeStorage } from 'electron'
 import { hookGranola } from '../src/main/granolaIpc'
+import { loadSettings, updateSettings } from '../src/main/settings'
 import type { GranolaStatus } from '../src/shared/granola'
 import { Refusal } from '../src/main/mcp/args'
 
@@ -28,11 +29,12 @@ const call = (name: string, arg?: unknown) => handlers.get('granola:' + name)!(e
 const status = () => call('status') as GranolaStatus
 let dir: string, file: string
 const recording = vi.fn(() => false), previouslyImported = vi.fn(() => false)
-const ids = new Set<string>()
+const ids = new Set<string>(), garbled = new Set<string>(), saved: Record<string, unknown>[] = []
 const start = () => hookGranola({ settingsFile: file, window: () => ({ webContents: sender }) as never,
-  usedGranola: process.env.YOGURT_FAKE_GRANOLA === '1', sourceIds: () => [...ids],
+  usedGranola: process.env.YOGURT_FAKE_GRANOLA === '1', sourceIds: () => [...ids], garbledSourceIds: () => [...garbled],
   recording, previouslyImported, save(args) {
     if (!args.summary) throw new Refusal('Missing summary')
+    saved.push(args)
     const id = String(args.source_id), already_imported = ids.has(id)
     ids.add(id)
     return { id, already_imported }
@@ -40,7 +42,7 @@ const start = () => hookGranola({ settingsFile: file, window: () => ({ webConten
 })
 beforeEach(() => {
   vi.clearAllMocks()
-  recording.mockReturnValue(false); previouslyImported.mockReturnValue(false); ids.clear()
+  recording.mockReturnValue(false); previouslyImported.mockReturnValue(false); ids.clear(); garbled.clear(); saved.length = 0
   vi.stubEnv('YOGURT_FAKE_GRANOLA', '1')
   dir = mkdtempSync(join(tmpdir(), 'yogurt-granola-test-')); file = join(dir, 'settings.json')
   start()
@@ -82,6 +84,28 @@ it('protects the key, rejects other frames, restores the saved key and removes i
   expect(status()).toMatchObject({ hasKey: false, available: null, error: expect.stringContaining('secure storage') })
 })
 
+it('brings Granola folders along with an API key import, and still imports every meeting when folders are out of reach', async () => {
+  const saved: Record<string, unknown>[] = []
+  hookGranola({ settingsFile: file, window: () => ({ webContents: sender }) as never, usedGranola: true, sourceIds: () => [], garbledSourceIds: () => [],
+    recording, previouslyImported, save(args) { saved.push(args); return { id: String(args.source_id) } } })
+  const full = (id: string) => ({ id, title: id, created_at: '2026-01-01T09:00:00Z', summary_markdown: 'Notes' })
+  const answers = (folders: boolean): Record<string, Response> => ({
+    'notes?page_size=30': Response.json({ notes: [{ id: 'not_A', title: 'A' }, { id: 'not_B', title: 'B' }], hasMore: false, cursor: null }),
+    'folders?page_size=30': folders ? Response.json({ folders: [{ id: 'fol_one', name: 'Clients', parent_folder_id: null }], hasMore: false, cursor: null }) : new Response('', { status: 403 }),
+    'notes?folder_id=fol_one&page_size=30': Response.json({ notes: [{ id: 'not_A' }], hasMore: false, cursor: null }),
+    'notes/not_A?include=transcript': Response.json(full('not_A')),
+    'notes/not_B?include=transcript': Response.json(full('not_B')),
+  })
+  for (const folders of [true, false]) {
+    saved.length = 0
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => answers(folders)[url.slice('https://public-api.granola.ai/v1/'.length)] ?? new Response('', { status: 404 })))
+    await call('list', 'fictional-key')
+    await call('api')
+    expect(status()).toMatchObject({ error: null, result: { added: 2, failures: [] } })
+    expect(saved.map(a => a.folders)).toEqual(folders ? [['Clients'], undefined] : [undefined, undefined])
+  }
+})
+
 it('keeps tokens in secure storage, refreshes before import, preserves partial progress and disconnects across restarts', async () => {
   const expired = { clientId:'test-client', access:'fictional-access', refresh:'fictional-refresh', expires:0 }
   vi.mocked(connectGranola).mockResolvedValueOnce(expired)
@@ -118,6 +142,7 @@ it('cancels browser sign-in without storing a late response or displaying an err
   await pending
   expect(safeStorage.encryptString).not.toHaveBeenCalled()
   expect(status()).toMatchObject({connected:false,phase:'idle',cancelled:true,error:null})
+  start(); expect(call('offer')).toBe(true)
 })
 
 it('matches a legacy compact document ID when importing the canonical UUID from CSV', async () => {
@@ -236,12 +261,90 @@ it('cancels a quota wait without disconnecting or retrying later', async () => {
   expect(readFileSync(file, 'utf8')).not.toContain('granolaResumeAt')
 })
 
-it('cancels CSV between rows and retains completed rows', async () => {
-  const done = call('csv', 'document_id,summary\na,First\nb,Second\nc,Third')
+it.each(['document_id,summary\na,First', 'document_id,summary\na,First\nb,Second\nc,Third'])('cancels CSV without clearing, including during the final row: %s', async csv => {
+  const done = call('csv', csv)
   await Promise.resolve()
   expect(status().result?.added).toBe(1)
   call('cancel')
   await done
   expect(status()).toMatchObject({ phase: 'idle', stopped: true, error: null, result: { added: 1, failures: [] } })
   expect([...ids]).toEqual(['granola:a'])
+  start(); expect(call('offer')).toBe(true)
+})
+
+
+it.each(['dismiss', 'connect', 'key', 'csv', 'empty csv'])('persists the shared cleared record after %s, reload, disconnect and renewed eligibility', async path => {
+  expect(call('offer')).toBe(true)
+  if (path === 'dismiss') call('dismiss')
+  else if (path === 'connect') {
+    vi.mocked(connectGranola).mockResolvedValueOnce({ clientId: 'fictional', access: 'fictional' })
+    await call('connect')
+  } else if (path === 'key') {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ notes: [], hasMore: false, cursor: null })))
+    await call('list', 'fictional-key')
+  } else await call('csv', path === 'csv' ? 'document_id,summary\nexample,Sample' : 'document_id,summary')
+  expect(loadSettings(file).granolaPromptHidden).toBe(true)
+  expect(call('offer')).toBe(false)
+  start()
+  expect(call('offer')).toBe(false)
+  call('disconnect'); call('remove'); ids.clear()
+  recording.mockReturnValue(true); previouslyImported.mockReturnValue(true)
+  expect(call('offer')).toBe(false)
+  recording.mockReturnValue(false); previouslyImported.mockReturnValue(false)
+  updateSettings(file, { theme: 'dark' })
+  start()
+  expect(call('offer')).toBe(false)
+  expect(loadSettings(file).granolaPromptHidden).toBe(true)
+})
+
+it.each(['connect', 'key', 'csv'])('does not clear after a failed %s attempt or reload', async path => {
+  if (path === 'connect') {
+    vi.mocked(connectGranola).mockRejectedValueOnce(Error('connection failed'))
+    await call('connect')
+  } else if (path === 'key') {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 401 })))
+    await call('list', 'invalid-key')
+  } else await call('csv', 'document_id,summary\nexample,')
+  expect(loadSettings(file).granolaPromptHidden).not.toBe(true)
+  expect(call('offer')).toBe(true)
+  start()
+  expect(call('offer')).toBe(true)
+})
+
+it('does not clear or save an API key when a cancelled lookup returns late', async () => {
+  let release!: (response: Response) => void
+  vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(resolve => { release = resolve })))
+  const pending = call('list', 'fictional-key')
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalled())
+  call('cancel')
+  release(Response.json({ notes: [], hasMore: false, cursor: null }))
+  await pending
+  expect(loadSettings(file).granolaKey).toBeUndefined()
+  expect(loadSettings(file).granolaPromptHidden).not.toBe(true)
+  start(); expect(call('offer')).toBe(true)
+})
+it('does not clear if a validated API key cannot be stored securely', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ notes: [], hasMore: false, cursor: null })))
+  vi.mocked(safeStorage.isEncryptionAvailable).mockReturnValueOnce(false)
+  await call('list', 'fictional-key')
+  expect(status().error).toContain('secure storage')
+  expect(loadSettings(file).granolaPromptHidden).not.toBe(true)
+  start(); expect(call('offer')).toBe(true)
+})
+
+it('reads again meetings saved with everyone as one person, and never fails a meeting over one odd person', async () => {
+  updateSettings(file, { granolaConnection: 'sealed' })
+  ids.add('granola:kept'); ids.add('granola:garbled'); garbled.add('granola:garbled')
+  vi.mocked(safeStorage.decryptString).mockReturnValueOnce(JSON.stringify({ clientId: 'fiction', access: 'fiction' }))
+  const crowd = [{ name: 'x'.repeat(300), email: 'long@example.test' }, ...Array.from({ length: 149 }, (_, i) => ({ name: `Person ${i}` }))]
+  vi.mocked(granolaMcpItems).mockImplementationOnce(async options => {
+    expect(options.hasDocument('kept')).toBe(true)
+    expect(options.hasDocument('garbled')).toBe(false)
+    return [{ title: 'Crowd', read: () => ({ source_id: 'granola:crowd', summary: 'Crowd', attendees: crowd }) }]
+  })
+  await call('import-connected')
+  expect(status().result).toMatchObject({ added: 1, failures: [] })
+  const people = saved[0].attendees as { name: string }[]
+  expect(people).toHaveLength(100)
+  expect(people[0].name).toHaveLength(200)
 })
