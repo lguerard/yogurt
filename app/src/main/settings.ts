@@ -73,6 +73,10 @@ export type Settings = { theme?: 'light' | 'dark'; language?: string; /** what t
   summaryTiming?: SummaryTiming
   /** beta (shared/beta.ts): after a meeting the speakers are told apart by voice (voices/); off unless turned on */
   tellSpeakersApart?: boolean
+  /** Tell voices apart on calls: the other side of a call is numbered by voice too (voices/calls.ts); off unless on */
+  tellVoicesOnCalls?: boolean
+  /** Remember voices: named voices are known again in later meetings (voices/memory.ts); off unless on */
+  rememberVoices?: boolean
   /** Beta Ask, off unless enabled in Settings. */
   /** Credit on copied summaries and saved Markdown; on unless turned off. */
   includeRecordingCredit?: boolean
@@ -136,6 +140,10 @@ export const includesRecordingCredit = (s: Settings): boolean => s.includeRecord
 /** "Tell speakers apart", in Settings → General: on when stored on. A new profile starts with it on
  * (beginReminderOnboarding); a profile from before it left Beta keeps what it had, off unless turned on. */
 export const tellsSpeakersApart = (s: Settings): boolean => s.tellSpeakersApart === true
+/** "Tell voices apart on calls", under Tell speakers apart: off unless turned on, and only with that on */
+export const tellsVoicesOnCalls = (s: Settings): boolean => tellsSpeakersApart(s) && s.tellVoicesOnCalls === true
+/** "Remember voices", under Tell speakers apart: off unless turned on, and only with that on */
+export const remembersVoices = (s: Settings): boolean => tellsSpeakersApart(s) && s.rememberVoices === true
 export const recordingReminderOn = (s: Settings): boolean => s.recordingReminder !== false
 /** Old recordings stay, even if their summaries are saved or rewritten after opting out. */
 export const keepsRecording = (s: Settings, endedAt: number | null): boolean =>

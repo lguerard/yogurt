@@ -41,7 +41,7 @@ import { isFake, modelsFolder, userDataDir } from './paths'
 import { ensureDesktopEntry } from './linuxDesktopEntry'
 import { linkInArgs, linkRoute, registersLinks } from './meetingLink'
 import { logToFile } from './log'
-import { beginReminderOnboarding, meetingRemindersSetting, detectsMeetings, includesRecordingCredit, tellsSpeakersApart, loadSettings, localeOf, keepsRecording, recordingReminderOn, spokenSetting, stopsWhenCallEnds, updateSettings, migrateVisibility, visibilityOf, summaryLanguageSetting } from './settings'
+import { beginReminderOnboarding, meetingRemindersSetting, detectsMeetings, includesRecordingCredit, tellsSpeakersApart, tellsVoicesOnCalls, remembersVoices, loadSettings, localeOf, keepsRecording, recordingReminderOn, spokenSetting, stopsWhenCallEnds, updateSettings, migrateVisibility, visibilityOf, summaryLanguageSetting } from './settings'
 import { CALL_GONE_MS, callOnMic, micPids, useCallApps, watchEveryMs, type MicApp } from './detect'
 import { systemLocale } from './locale'
 import { onLanguage, setLanguage, t } from '../shared/i18n'
@@ -102,6 +102,8 @@ import { hookVoices } from './voices'
 import { voiceModel } from './voices/model'
 import { hookPrecompute } from './voices/precompute'
 import { passedMeetings } from './voices/passed'
+import { forgetMeetingPrints, voiceMemory } from './voices/memory'
+import { speakerName } from './speakerName'
 import { embedProcess, voicesProcess } from './voices/process'
 import { hookReadAhead, readAheadAllowed } from './notes/readAhead'
 import { createQueue, isSmallMac, notesMemory } from './notes/queue'
@@ -1093,10 +1095,13 @@ app.whenReady().then(() => {
   }
   ipcMain.handle('voices:state', () => voicesModel.state())
   ipcMain.handle('voices:retry', () => { void voicesModel.retry().then(() => voices.catchUp()) })
+  // under Tell speakers apart: calls' other side too, and voices remembered between meetings (in the profile, never sent)
+  const voicesOnCalls = () => tellsVoicesOnCalls(loadSettings(settingsFile))
+  const rememberedVoices = voiceMemory(join(userDataDir(), 'voices-remembered.json'))
   // the slow part, listening, is done while the meeting records, so little is left when it stops (voices/precompute.ts).
   // Not on a small Mac: the speech models need its memory while it records, and the pass does it all afterwards
   const early = hookPrecompute({
-    store, on: () => !isFake() && !smallMac && speakersApart(), model: voicesModel.path, backlogMs: transcriptionBacklogMs,
+    store, on: () => !isFake() && !smallMac && speakersApart(), onCalls: voicesOnCalls, model: voicesModel.path, backlogMs: transcriptionBacklogMs,
     onStart: onMeetingStart, onStop: onMeetingStop,
     onAudio: (fn) => onCaptureStart((c, id) => fn(id, (cb) => c.on('pcm', (track, ms, samples) => cb(track, ms, samples)))),
     embed: embedProcess(join(__dirname, 'voices.js')), dirOf: (id) => join(userDataDir(), 'meetings', id),
@@ -1112,6 +1117,31 @@ app.whenReady().then(() => {
     after: (id) => callNames.fill(id),
     // the lines Zoom's own transcript named keep that name
     keep: (id) => callNames.transcriptNamed(id),
+    onCalls: voicesOnCalls,
+    memory: { on: () => remembersVoices(loadSettings(settingsFile)), voices: rememberedVoices, dirOf: (id) => join(userDataDir(), 'meetings', id) },
+  })
+  ipcMain.handle('voices:remembered', (e) => (e.sender === win?.webContents ? rememberedVoices.list() : []))
+  // a voice forgotten is gone from what the meetings kept under that name too
+  ipcMain.handle('voices:forget', (e, name: unknown) => {
+    if (e.sender !== win?.webContents || typeof name !== 'string') return
+    rememberedVoices.forget(name)
+    forgetMeetingPrints(join(userDataDir(), 'meetings'), name)
+  })
+  // every voice, and what each meeting kept for naming its voices later
+  ipcMain.handle('voices:forget-all', (e) => {
+    if (e.sender !== win?.webContents) return
+    rememberedVoices.forgetAll()
+    const n = forgetMeetingPrints(join(userDataDir(), 'meetings'))
+    console.info(`voices: what ${n} meetings kept of their voices was removed`)
+  })
+  // the person names a speaker in a finished meeting's transcript (Speaker 2 → a name): with Remember voices on, the voice is remembered
+  ipcMain.handle('transcript:name-speaker', (e, id: unknown, from: unknown, to: unknown) => {
+    if (e.sender !== win?.webContents || !isId(id) || (from !== null && typeof from !== 'string') || typeof to !== 'string') return false
+    const name = speakerName(to)
+    if (!name) return false
+    const done = voices.nameSpeaker(id, from, name)
+    if (done.lines) win?.webContents.send('meetings:changed')
+    return done.lines > 0
   })
   // every finished meeting, whenever its summary is written (or never): once its transcript and the call's names are in.
   // One transcribed later from its recording gets its turn then (savedTranscriptions)

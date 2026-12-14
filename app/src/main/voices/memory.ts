@@ -152,13 +152,20 @@ export function renameMeetingPrint(dir: string, from: string, to: string): Voice
   writeMeetingPrints(dir, prints)
   return p
 }
-/** every meeting's prints, gone (Forget all): meetingsDir holds a folder per meeting */
-export function forgetMeetingPrints(meetingsDir: string): number {
+/**
+ * What the meetings kept, gone: every print (Forget all), or only those under one name (a voice forgotten).
+ * meetingsDir holds a folder per meeting. Returns how many meetings had any to remove.
+ */
+export function forgetMeetingPrints(meetingsDir: string, name?: string): number {
   let n = 0
   let ids: string[] = []
   try { ids = readdirSync(meetingsDir) } catch { return 0 }
   for (const id of ids) {
-    try { readFileSync(join(meetingsDir, id, PRINTS_FILE)); rmSync(join(meetingsDir, id, PRINTS_FILE), { force: true }); n++ } catch { /* none kept */ }
+    const dir = join(meetingsDir, id), prints = readMeetingPrints(dir)
+    if (!prints.size) continue
+    if (name === undefined) { rmSync(join(dir, PRINTS_FILE), { force: true }); n++; continue }
+    const left = new Map([...prints].filter(([k]) => !sameName(k, name)))
+    if (left.size !== prints.size) { writeMeetingPrints(dir, left); n++ }
   }
   return n
 }
