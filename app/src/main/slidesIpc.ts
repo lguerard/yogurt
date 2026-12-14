@@ -47,7 +47,7 @@ function fitted(img: NativeImage): NativeImage {
 }
 
 /**
- * Slides in the note (SlidesMenu): the screens and windows there are, starting and stopping, and "capture slide now".
+ * Slides in the recorder (SlidesMenu): the screens and windows there are, starting and stopping, and "capture slide now".
  * Only the meeting being recorded takes slides, and only from a source the picker just listed.
  */
 export function hookSlides(d: {
@@ -90,6 +90,8 @@ export function hookSlides(d: {
       return (all.find((s) => s.id === id)?.thumbnail as SlideImage | undefined) ?? null
     },
   })
+  // Yogurt's own windows are never a source, whatever Hide when sharing (windows.ts) says: content protection only keeps
+  // them out of other apps' pictures, and Electron would still list them here
   const own = () => new Set(BrowserWindow.getAllWindows().flatMap((w) => { try { return [w.getMediaSourceId()] } catch { return [] } }))
 
   /** the call windows missing from Electron's list, each cut out of its screen's thumbnail */

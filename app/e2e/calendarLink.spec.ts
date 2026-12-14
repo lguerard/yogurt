@@ -1,4 +1,4 @@
-import { openFromCorner } from './cornerNavigation'
+import { closeSettings, openFromCorner } from './cornerNavigation'
 import { _electron as electron, expect, test } from '@playwright/test'
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
@@ -38,8 +38,8 @@ test('@everywhere on win32: the agenda sends you to Settings, a calendar link co
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme })
       const selected = form.getByRole('tab', { selected: true })
-      await expect(selected).toHaveCSS('background-color', colorScheme === 'dark' ? 'rgb(59, 59, 62)' : 'rgb(228, 228, 231)')
-      await expect(selected).toHaveCSS('color', colorScheme === 'dark' ? 'rgb(231, 230, 235)' : 'rgb(41, 41, 44)')
+      await expect(selected).toHaveCSS('background-color', colorScheme === 'dark' ? 'rgb(59, 59, 62)' : 'rgb(228, 228, 228)')
+      await expect(selected).toHaveCSS('color', colorScheme === 'dark' ? 'rgb(231, 230, 235)' : 'rgb(41, 41, 41)')
     }
     await expect(form.getByTestId('calendar-link-open')).toHaveAttribute('href', /outlook\.office\.com/)
     // a page that isn't a calendar says so, and nothing is connected
@@ -59,10 +59,11 @@ test('@everywhere on win32: the agenda sends you to Settings, a calendar link co
     await expect(enabled).toBeChecked()
     // the address is kept, but never as written in the settings file
     expect(readFileSync(join(profile, 'settings.json'), 'utf8')).not.toContain('/cal.ics')
-    await page.getByTestId('nav-back').click()
+    await closeSettings(page)
+    await expect(page.getByTestId('home')).toBeVisible()
     await expect(page.getByTestId('event').filter({ hasText: 'Launch planning' })).toBeVisible()
     // removed: no calendar, and the form is back
-    await openFromCorner(page, 'settings-open', 'connections')
+    await openFromCorner(page, 'settings-open', 'connections', 'calendars')
     await page.getByTestId('calendar-link-remove').click()
     await expect(page.getByTestId('calendar-link-form')).toBeVisible()
     await expect(page.getByTestId('calendar-choice')).toHaveCount(0)
@@ -88,7 +89,7 @@ test('@everywhere a Mac keeps its own calendar and can add a calendar link next 
   try {
     const page = await app.firstWindow()
     await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
-    await openFromCorner(page, 'settings-open', 'connections')
+    await openFromCorner(page, 'settings-open', 'connections', 'calendars')
     const settings = page.getByTestId('calendar-settings')
     if (await settings.getByTestId('calendar-settings-toggle').getAttribute('aria-expanded') !== 'true') await settings.getByTestId('calendar-settings-toggle').click()
     await expect(settings.getByTestId('calendar-link-add')).toContainText('Add a calendar by link')
@@ -102,7 +103,7 @@ test('@everywhere a Mac keeps its own calendar and can add a calendar link next 
     await expect(form.getByTestId('calendar-link-input')).toBeFocused()
     await form.getByTestId('calendar-link-input').fill('not an address')
     await expect(form.getByTestId('calendar-link-connect')).toBeDisabled()
-    await settings.getByRole('heading', { name: 'Calendars' }).click()
+    await page.getByTestId('settings-page-connections-calendars').getByRole('heading', { name: 'Calendars' }).click()
     await expect(form.getByTestId('calendar-link-error')).toBeVisible()
     await form.getByTestId('calendar-link-cancel').click()
     await expect(form).toBeHidden()
@@ -119,6 +120,9 @@ test('@everywhere a Mac keeps its own calendar and can add a calendar link next 
     await expect(settings.getByTestId('calendar-choice').filter({ hasText: 'Team calendar' }).getByTestId('calendar-link-remove')).toBeVisible()
     // the Mac's own calendars have no Remove: they live in the Mac's Calendar app
     await expect(settings.getByTestId('calendar-link-remove')).toHaveCount(1)
+    await closeSettings(page)
+    await expect(page.getByTestId('home')).toBeVisible()
+    await expect(page.getByTestId('event').filter({ hasText: 'Launch planning' })).toBeVisible()
   } finally { await app.close(); server.close() }
 })
 
