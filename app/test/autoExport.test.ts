@@ -181,7 +181,16 @@ describe('createAutoExporter', () => {
     const path = recordings && ['m4a', 'ogg'].map((ext) => join(recordings!, id, `${track}.${ext}`)).find((f) => existsSync(f))
     return path ? [{ track, path }] : []
   })
+  /** made-up slides, by meeting: meeting time and the picture's file */
+  let slides: Record<string, Array<{ ms: number; path: string }>> = {}
+  const slide = (id: string, ms: number, bytes: string) => {
+    const dir = join(root, 'slides', id); mkdirSync(dir, { recursive: true })
+    const path = join(dir, `slide-${String(ms).padStart(9, '0')}.jpg`)
+    writeFileSync(path, bytes)
+    slides[id] = [...(slides[id] ?? []), { ms, path }].sort((a, b) => a.ms - b.ms)
+  }
   const make = () => createAutoExporter({ store, indexFile: join(root, 'auto-export.json'), folder: () => (on ? folder : undefined), credit: () => false, audio,
+    slides: (id) => slides[id] ?? [],
     busy: (id) => busy.has(id), now: () => now, quietMs: 1000, maxWaitMs: 5000, status: (s) => statuses.push(s.failed) })
   const files = () => readdirSync(folder).sort()
   const add = (title: string, over: Partial<Meeting> = {}) => store.createMeeting({ title, startedAt: at, endedAt: at + 1000, eventId: null, app: null, attendees: [], state: 'done', ...over })
@@ -191,7 +200,7 @@ describe('createAutoExporter', () => {
     store = openStore(':memory:')
     root = mkdtempSync(join(tmpdir(), 'yogurt-auto-export-'))
     folder = join(root, 'Notes'); mkdirSync(folder)
-    on = true; busy = new Set(); now = 0; statuses.length = 0; recordings = undefined
+    on = true; busy = new Set(); now = 0; statuses.length = 0; recordings = undefined; slides = {}
     vi.spyOn(console, 'error').mockImplementation(() => {})
   })
   afterEach(() => { vi.restoreAllMocks(); try { chmodSync(folder, 0o755) } catch { /* gone */ } rmSync(root, { recursive: true, force: true }) })
@@ -434,5 +443,42 @@ describe('createAutoExporter', () => {
       expect(files()).toEqual(['2026-03-07 0905 One - me.m4a', '2026-03-07 0905 One.md'])
       expect(note('2026-03-07 0905 One.md')).toContain('Recording: [You]')
     })
+  })
+
+  it('puts the slides in a folder next to the note, linked in the transcript where they were shown', async () => {
+    const x = make(); x.start()
+    const m = add('Review (draft)')
+    store.addSegments([{ meetingId: m.id, track: 'me', speaker: null, text: 'First topic.', startMs: 0, endMs: 1000 }, { meetingId: m.id, track: 'them', speaker: null, text: 'Second topic.', startMs: 5000, endMs: 6000 }])
+    slide(m.id, 3000, 'one'); slide(m.id, 9000, 'three')
+    await settle(x)
+    expect(files()).toEqual(['2026-03-07 0905 Review (draft).md', '2026-03-07 0905 Review (draft)_slides'])
+    expect(readdirSync(join(folder, '2026-03-07 0905 Review (draft)_slides'))).toEqual(['slide-001.jpg', 'slide-002.jpg'])
+    expect(readFileSync(join(folder, '2026-03-07 0905 Review (draft)_slides', 'slide-002.jpg'), 'utf8')).toBe('three')
+    const text = readFileSync(join(folder, '2026-03-07 0905 Review (draft).md'), 'utf8')
+    const href = '2026-03-07%200905%20Review%20%28draft%29_slides'
+    expect(text.indexOf(`![Slide 1](${href}/slide-001.jpg)`)).toBeGreaterThan(text.indexOf('First topic.'))
+    expect(text.indexOf(`![Slide 1](${href}/slide-001.jpg)`)).toBeLessThan(text.indexOf('Second topic.'))
+    expect(text.trimEnd().endsWith(`![Slide 2](${href}/slide-002.jpg)`)).toBe(true)
+  })
+
+  it('moves the slides with the note when the title changes, and never deletes any', async () => {
+    const x = make(); x.start()
+    const m = add('Standup')
+    slide(m.id, 1000, 'one')
+    await settle(x)
+    store.updateMeeting(m.id, { title: 'Daily' }); await settle(x)
+    expect(files()).toEqual(['2026-03-07 0905 Daily.md', '2026-03-07 0905 Daily_slides'])
+    expect(readFileSync(join(folder, '2026-03-07 0905 Daily.md'), 'utf8')).toContain('(2026-03-07%200905%20Daily_slides/slide-001.jpg)')
+    slides[m.id] = []
+    store.setNotes(m.id, { mine: 'later' }); await settle(x)
+    expect(readdirSync(join(folder, '2026-03-07 0905 Daily_slides'))).toEqual(['slide-001.jpg'])
+    expect(readFileSync(join(folder, '2026-03-07 0905 Daily.md'), 'utf8')).not.toContain('slide-001.jpg')
+  })
+
+  it('makes no slides folder for a meeting without slides', async () => {
+    const x = make(); x.start()
+    add('Standup')
+    await settle(x)
+    expect(files()).toEqual(['2026-03-07 0905 Standup.md'])
   })
 })
